@@ -231,3 +231,39 @@ vision, green control then red control:
   deepseek/deepseek-v4-pro     502 (not probed)
   z-ai/glm-5                   502 (not probed)
 ```
+
+## 15. Prompt caching — not observable, not documented
+
+Docs (`llms-full.txt`, 34811 lines) contain **zero** mentions of prompt caching;
+the only `cache` hits are browser asset caching and the five-minute DEK cache in
+the KMS flow.
+
+Control probe: an identical 8 440-character (~3 465-token) prefix, three
+consecutive calls, 3 s apart:
+
+```
+run1: prompt=3465 cached=0 cache_write=0 cost=None
+run2: prompt=3465 cached=0 cache_write=0 cost=None
+run3: prompt=3465 cached=0 cache_write=0 cost=None
+```
+
+Three full-price requests. Either the gateway does not cache, or it does not
+expose the counter. Either way pi must not declare `promptCache` — declaring it
+makes pi send extra billed cache-warming requests for a cache that never hits.
+
+## 16. Built-in tool surface — what the gateway actually accepts
+
+```
+custom function tool                    -> 200, finish_reason "tool_calls"     WORKS
+{"type":"llm","function":{"model":…}}   -> 200, prompt_tokens 264 (tool spec) WORKS  (model delegation)
+{"type":"graph","function":{"graph_ids":[]}} -> 400 "must be a non-empty list"  ACCEPTED, needs a graph
+{"type":"web_search"}                   -> 400 {"description":"Tool type 'web_search' is not supported"}
+GET  /v1/tools/web-search               -> 405 Method Not Allowed      (route EXISTS)
+POST /v1/tools/web-search {"query":"…"} -> 500 {"description":"Unhandled exception"} after 61.2 s
+POST /v1/tools/nope-tool                -> 404 "No route matched with those values"
+POST /v1/tools/pdf-parser/{file_id}     -> deprecated, removed 2025-12-22 per docs
+```
+
+So: no web search on this key. The prebuilt tool name is rejected outright, and
+the standalone endpoint exists but fails server-side after a minute. Knowledge
+Graph tools are real but need a populated graph (the account has none).

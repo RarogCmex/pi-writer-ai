@@ -72,3 +72,13 @@ Worst case: all of the above on `gpt-6-astra` ($50/1M out) at 24 tokens ≈ $0.0
 per call. Measured total for this pass stays **under $0.02** derived.
 
 `npm run live` after the catalog expansion: 18 rows, 15 billed, 137 output tokens.
+
+## Third probe pass — caching and built-in tools
+
+| Probe | Class | Cost |
+|---|---|---|
+| `web_search` tool type (400) | free (rejected) | — |
+| `/v1/tools/web-search` POST (500 after 61 s) | free (failed before billing) | — |
+| `graph` tool with empty ids (400) | free (rejected) | — |
+| `llm` tool delegation (200) | billed | prompt 264, out 5 |
+| prompt-cache control: 3 × 3 465-token prefix | billed | 10 395 input tokens ≈ $0.001 on haiku-5.5 |

@@ -31,6 +31,12 @@ sentences a human can act on.
 | Knowledge graphs (`/v1/graphs`) | ⚠️ exists on the key, empty account | `GET /v1/graphs` → `{"data":[]}`; out of scope for a chat provider |
 | Files (`/v1/files`) | ⚠️ exists on the key, empty account | `GET /v1/files` → `{"data":[]}`; out of scope |
 | Writer Applications (`/v1/applications`) | ⚠️ exists on the key (one `generation` app) | `GET /v1/applications` returns app definitions; out of scope |
+| Built-in `llm` tool (model delegation) | ✅ works | `{"type":"llm","function":{"model":"anthropic/claude-haiku-5.5"}}` accepted; the tool spec entered `prompt_tokens` (264) |
+| Built-in `graph` tool (Knowledge Graph RAG) | ⚠️ route accepts it, needs data | `400 "function.graph_ids must be a non-empty list"` — the account has zero graphs |
+| Built-in `web_search` tool | ❌ not supported | `400 {"description":"Tool type 'web_search' is not supported"}` |
+| `/v1/tools/web-search` (standalone) | ❌ broken on this key | route exists (`GET` → 405, a bogus tool name → 404 "No route matched"), but `POST` → `500 Unhandled exception` after 61 s |
+| `/v1/tools/pdf-parser` | ❌ deprecated | removed 2025-12-22 per the changelog |
+| Prompt caching | ❌ not observable, not documented | identical 3 465-token prefix × 3 → `cached_tokens: 0`, `cache_write_tokens: 0`, full price each time. `llms-full.txt` never mentions prompt caching. |
 | **WRITER-managed third-party models** | ✅ works on this key | Claude, GPT-6, Gemini, DeepSeek, Kimi and GLM answered real calls through the same `/v1/chat/completions` — see below |
 
 The three-state rule applies to the last four rows: they are **not chat surfaces
