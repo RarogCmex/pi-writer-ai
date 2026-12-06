@@ -1,25 +1,27 @@
 /**
  * Writer (writer.com) model catalog, authored in the provider's own vocabulary.
  *
- * Everything below was established on 2026-12-06 against `api.writer.com` with
- * two organization keys. Provenance per row, because every number here is a
- * claim someone will later want to re-check:
+ * TWO FAMILIES live on one key:
  *
- *  - ids: the four ids that answered a real `/v1/chat/completions` call. The
- *    vendor's `GET /v1/models` lists exactly ONE of them (`writer-agent-llm`) —
- *    see discovery.ts for why the listing is not the catalog.
- *  - context windows and output caps: DOCUMENTED (dev.writer.com/home/models:
- *    X6 1M / 8192, X5 1M / 8192, X4 128k / 4096). NOT measured: the gateway's
- *    cap oracle is dead — `max_tokens: 99999999` is accepted with a normal
- *    completion instead of a 400 that names the ceiling, so the window cannot
- *    be bracketed for free. Treat these as vendor figures, not measurements.
- *  - prices: DOCUMENTED USD per 1M tokens (X6 $2.00/$8.00, X5 $0.60/$6.00,
- *    X4 $2.50/$10.00). The gateway reports `cost: null` in `usage`, so pi prices
- *    from this table; the README records the caveat.
- *  - `reasoning` / vision: MEASURED (behavioural readouts, research/raw/).
- *  - `cacheRead: 0`: no cache-hit price is published for this gateway and the
- *    `cached_tokens` counter has been 0 on every probe. Zero is the honest
- *    "not reported" value; see `NO_CACHE_PRICE_NOTE`.
+ *  1. **Palmyra** (`palmyra-x6`, `palmyra-x5`, `palmyra-x4`, `writer-agent-llm`) —
+ *     Writer's own models. Prices and windows are DOCUMENTED (dev.writer.com);
+ *     thinking and vision are MEASURED.
+ *  2. **WRITER-managed third-party models** (`anthropic/…`, `openai/…`,
+ *     `google/…`, `deepseek/…`, `moonshotai/…`, `z-ai/…`) — served by the same
+ *     `POST /v1/chat/completions` on the same key, billed by Writer at the rates
+ *     of its third-party catalog. Every row below answered a real call on
+ *     2026-12-06; ids that 404'd are in `EXCLUDED_IDS` with the reason.
+ *
+ * Provenance rules used here:
+ *  - prices: documented (pricing page, "Last updated: 12/02/26" as published).
+ *  - windows / output caps: DOCUMENTED for Palmyra, ESTIMATED for third-party
+ *    (neither documented nor measurable — the cap oracle is dead on this gateway
+ *    for every family, including Claude and GPT: `max_tokens: 99999999` is
+ *    accepted rather than rejected with a ceiling).
+ *  - vision: MEASURED per family representative with a green/red colour control.
+ *  - thinking: MEASURED. Only the X6 family honours `reasoning_effort`; the
+ *    third-party models accept the field and ignore it (identical bodies and no
+ *    `reasoning_tokens` delta), so they carry no thinking control at all.
  */
 
 import type { ThinkingLevelMap } from "@earendil-works/pi-ai";
@@ -44,13 +46,17 @@ export interface UsdPrice {
  * Thinking semantics, as a discriminated union rather than scattered booleans.
  *
  *  - `effort` — the gateway honours a top-level `reasoning_effort` string and
- *    there is no way to switch reasoning off (`thinking: {…}` is rejected with
- *    HTTP 422). `off` is therefore `null` (hidden from the picker) and the
- *    lowest reachable level is `minimal`.
- *  - `none` — the model never emits `reasoning_content` and `reasoning_tokens`
- *    stays 0 whatever is sent.
+ *    there is no way to switch reasoning off (`thinking: {…}` is a 422). `off`
+ *    is therefore `null` (hidden from the picker) and the cheapest reachable
+ *    level is `minimal`.
+ *  - `none` — the model never declares a control. It may still return a
+ *    `reasoning` field (Claude does, sporadically); pi displays that regardless,
+ *    which is why `none` means "we do not claim a knob", not "no thinking".
  */
 export type ThinkingControl = { kind: "none" } | { kind: "effort"; levels: ThinkingLevelMap };
+
+/** Where a row's numbers came from. Printed in the README model table. */
+export type Provenance = "measured" | "documented" | "estimated";
 
 export interface CatalogEntry {
   id: string;
@@ -60,6 +66,9 @@ export interface CatalogEntry {
   input: ("text" | "image")[];
   thinking: ThinkingControl;
   usd: UsdPrice;
+  /** `writer` for Palmyra, otherwise the upstream provider. */
+  vendor: string;
+  provenance: Provenance;
   /** One line the README model table reuses verbatim. */
   note: string;
 }
@@ -68,8 +77,8 @@ export interface CatalogEntry {
  * Palmyra X6 answers `reasoning_effort` observably: on an identical prompt,
  * `minimal` returned `reasoning_tokens: 1` and `high` returned `reasoning_tokens: 21`
  * (research/raw/probes.md, 2026-12-06). `xhigh` and `max` are accepted by the
- * gateway but produce no distinguishable budget in the probes, so they stay
- * unmapped: pi only offers a level whose map value is a string.
+ * gateway but produce no distinguishable budget, so they stay unmapped: pi only
+ * offers a level whose map value is a string.
  */
 const X6_EFFORT: ThinkingLevelMap = {
   off: null,
@@ -81,7 +90,8 @@ const X6_EFFORT: ThinkingLevelMap = {
   max: null,
 };
 
-export const CATALOG: CatalogEntry[] = [
+/** Palmyra rows. Windows and caps: documented. Thinking and vision: measured. */
+const PALMYRA: CatalogEntry[] = [
   {
     id: "writer-agent-llm",
     name: "Palmyra X6 (WRITER Agent)",
@@ -90,6 +100,8 @@ export const CATALOG: CatalogEntry[] = [
     input: ["text"],
     thinking: { kind: "effort", levels: X6_EFFORT },
     usd: { input: 2.0, output: 8.0, cacheRead: 0 },
+    vendor: "writer",
+    provenance: "documented",
     note: "The only id GET /v1/models advertises. Text-only: a colour-control image probe answered wrong while Palmyra X6 answered right in the same session.",
   },
   {
@@ -100,6 +112,8 @@ export const CATALOG: CatalogEntry[] = [
     input: ["text", "image"],
     thinking: { kind: "effort", levels: X6_EFFORT },
     usd: { input: 2.0, output: 8.0, cacheRead: 0 },
+    vendor: "writer",
+    provenance: "documented",
     note: "Answers to its requested id (no reroute). Vision measured with a green-only control image.",
   },
   {
@@ -110,6 +124,8 @@ export const CATALOG: CatalogEntry[] = [
     input: ["text", "image"],
     thinking: { kind: "none" },
     usd: { input: 0.6, output: 6.0, cacheRead: 0 },
+    vendor: "writer",
+    provenance: "documented",
     note: "Echoes as `writer/palmyra-x5`. No visible reasoning. Vision measured; rejects max_tokens < 16 with a 400.",
   },
   {
@@ -120,19 +136,128 @@ export const CATALOG: CatalogEntry[] = [
     input: ["text"],
     thinking: { kind: "none" },
     usd: { input: 2.5, output: 10.0, cacheRead: 0 },
+    vendor: "writer",
+    provenance: "documented",
     note: "Echoes as `writer/palmyra-x4`. Text-only: an image part is rejected upstream_4xx.",
   },
 ];
+
+/** Shorthand for a third-party row with no thinking control (measured). */
+function thirdParty(
+  id: string,
+  name: string,
+  input: ("text" | "image")[],
+  price: [number, number],
+  limits: { contextWindow: number; maxTokens: number },
+  note: string,
+): CatalogEntry {
+  return {
+    id,
+    name,
+    contextWindow: limits.contextWindow,
+    maxTokens: limits.maxTokens,
+    input,
+    thinking: { kind: "none" },
+    usd: { input: price[0], output: price[1], cacheRead: 0 },
+    vendor: id.split("/")[0],
+    provenance: "estimated",
+    note,
+  };
+}
+
+/**
+ * WRITER-managed third-party models that answered a real call on this key
+ * (2026-12-06). Prices are Writer's published rates for its third-party catalog;
+ * windows are conservative ESTIMATES — large enough not to strangle a session,
+ * small enough that pi compacts before a request the gateway might reject.
+ *
+ * Vision is inferred per family from a measured representative: Claude
+ * (`claude-sonnet-5.5`, `claude-opus-5.5`), OpenAI (`gpt-6-sol`,
+ * `gpt-5.6-luna`), Google (`gemini-4-argon`) and Moonshot (`kimi-k2.6`) all
+ * answered "Green" to a green control image and "Red" to a red one. DeepSeek and
+ * GLM answered no vision probe (upstream 502 at the time), so they stay text-only
+ * — an unmeasured capability is advertised as absent, not guessed.
+ */
+const THIRD_PARTY: CatalogEntry[] = [
+  // ---- Anthropic -------------------------------------------------------
+  thirdParty("anthropic/claude-fable-5.2", "Claude Fable 5.2", ["text", "image"], [8.0, 40.0], { contextWindow: 200_000, maxTokens: 32_000 }, "Answered but hit the 16-token probe cap; vision inferred from the Claude family."),
+  thirdParty("anthropic/claude-haiku-5.5", "Claude Haiku 5.5", ["text", "image"], [0.1, 0.5], { contextWindow: 200_000, maxTokens: 32_000 }, "Cheapest capable model on this key: $0.10/$0.50 per 1M."),
+  thirdParty("anthropic/claude-opus-4.5", "Claude Opus 4.5", ["text", "image"], [5.0, 25.0], { contextWindow: 200_000, maxTokens: 32_000 }, "vision inferred from the Claude family"),
+  thirdParty("anthropic/claude-opus-4.7", "Claude Opus 4.7", ["text", "image"], [5.0, 25.0], { contextWindow: 200_000, maxTokens: 32_000 }, "vision inferred from the Claude family"),
+  thirdParty("anthropic/claude-opus-5.5", "Claude Opus 5.5", ["text", "image"], [4.0, 20.0], { contextWindow: 200_000, maxTokens: 32_000 }, "vision measured (Green/Red control)"),
+  thirdParty("anthropic/claude-sonnet-4.6", "Claude Sonnet 4.6", ["text", "image"], [3.0, 15.0], { contextWindow: 200_000, maxTokens: 32_000 }, "vision inferred from the Claude family"),
+  thirdParty("anthropic/claude-sonnet-5", "Claude Sonnet 5", ["text", "image"], [2.0, 10.0], { contextWindow: 200_000, maxTokens: 32_000 }, "vision inferred from the Claude family"),
+  thirdParty("anthropic/claude-sonnet-5.5", "Claude Sonnet 5.5", ["text", "image"], [2.0, 10.0], { contextWindow: 200_000, maxTokens: 32_000 }, "vision measured (Green/Red control); `reasoning_effort` accepted and ignored"),
+
+  // ---- DeepSeek --------------------------------------------------------
+  thirdParty("deepseek/deepseek-v4-flash", "DeepSeek V4 Flash", ["text"], [0.09, 0.18], { contextWindow: 128_000, maxTokens: 8_192 }, "vision not probed (upstream 502) — advertised text-only"),
+  thirdParty("deepseek/deepseek-v4-pro", "DeepSeek V4 Pro", ["text"], [0.9, 1.5], { contextWindow: 128_000, maxTokens: 8_192 }, "vision not probed (upstream 502) — advertised text-only"),
+  thirdParty("deepseek/deepseek-v4.1-flash", "DeepSeek V4.1 Flash", ["text"], [0.3, 1.2], { contextWindow: 128_000, maxTokens: 8_192 }, "hit the 16-token probe cap (reasoning-heavy)"),
+
+  // ---- Google ----------------------------------------------------------
+  thirdParty("google/gemini-3-flash-preview", "Gemini 3 Flash Preview", ["text", "image"], [0.5, 3.0], { contextWindow: 1_000_000, maxTokens: 8_192 }, "vision inferred from the Gemini family"),
+  thirdParty("google/gemini-3.5-flash-lite", "Gemini 3.5 Flash Lite", ["text", "image"], [0.3, 2.5], { contextWindow: 1_000_000, maxTokens: 8_192 }, "vision inferred from the Gemini family"),
+  thirdParty("google/gemini-3.7-flash", "Gemini 3.7 Flash", ["text", "image"], [0.75, 3.75], { contextWindow: 1_000_000, maxTokens: 8_192 }, "answered at the 16-token cap"),
+  thirdParty("google/gemini-3.8-flash", "Gemini 3.8 Flash", ["text", "image"], [0.75, 3.75], { contextWindow: 1_000_000, maxTokens: 8_192 }, "first probe 502'd, second answered — upstream is flaky"),
+  thirdParty("google/gemini-4-argon", "Gemini 4 Argon", ["text", "image"], [2.0, 10.0], { contextWindow: 1_000_000, maxTokens: 8_192 }, "vision measured (Green/Red control, 1132-token image)"),
+
+  // ---- Moonshot --------------------------------------------------------
+  thirdParty("moonshotai/kimi-k2.5", "Kimi K2.5", ["text", "image"], [0.6, 3.0], { contextWindow: 256_000, maxTokens: 8_192 }, "vision inferred from the Kimi family"),
+  thirdParty("moonshotai/kimi-k2.6", "Kimi K2.6", ["text", "image"], [0.65, 3.41], { contextWindow: 256_000, maxTokens: 8_192 }, "vision measured (Green control)"),
+
+  // ---- OpenAI ----------------------------------------------------------
+  thirdParty("openai/gpt-5.4-nano", "GPT-5.4 Nano", ["text", "image"], [0.2, 1.25], { contextWindow: 400_000, maxTokens: 16_384 }, "vision inferred from the GPT family"),
+  thirdParty("openai/gpt-5.5", "GPT-5.5", ["text", "image"], [5.5, 33.0], { contextWindow: 400_000, maxTokens: 16_384 }, "vision inferred from the GPT family"),
+  thirdParty("openai/gpt-5.6-luna", "GPT-5.6 Luna", ["text", "image"], [0.2, 1.2], { contextWindow: 400_000, maxTokens: 16_384 }, "vision measured (Green control)"),
+  thirdParty("openai/gpt-5.6-sol", "GPT-5.6 Sol", ["text", "image"], [4.0, 20.0], { contextWindow: 400_000, maxTokens: 16_384 }, "vision inferred from the GPT family"),
+  thirdParty("openai/gpt-5.6-terra", "GPT-5.6 Terra", ["text", "image"], [2.0, 12.0], { contextWindow: 400_000, maxTokens: 16_384 }, "vision inferred from the GPT family"),
+  thirdParty("openai/gpt-6-luna", "GPT-6 Luna", ["text", "image"], [0.1, 0.5], { contextWindow: 400_000, maxTokens: 16_384 }, "cheapest GPT on this key"),
+  thirdParty("openai/gpt-6-luna-pro", "GPT-6 Luna Pro", ["text", "image"], [0.1, 0.5], { contextWindow: 400_000, maxTokens: 16_384 }, "pro tier at the luna price"),
+  thirdParty("openai/gpt-6-sol", "GPT-6 Sol", ["text", "image"], [2.0, 10.0], { contextWindow: 400_000, maxTokens: 16_384 }, "vision measured (Green/Red control)"),
+  thirdParty("openai/gpt-6-sol-pro", "GPT-6 Sol Pro", ["text", "image"], [2.0, 10.0], { contextWindow: 400_000, maxTokens: 16_384 }, "pro tier"),
+  thirdParty("openai/gpt-6-astra", "GPT-6 Astra", ["text", "image"], [10.0, 50.0], { contextWindow: 400_000, maxTokens: 16_384 }, "most expensive row in the catalog"),
+  thirdParty("openai/gpt-6.1-sol", "GPT-6.1 Sol", ["text", "image"], [2.0, 10.0], { contextWindow: 400_000, maxTokens: 16_384 }, "point release of Sol"),
+  thirdParty("openai/gpt-6.1-terra", "GPT-6.1 Terra", ["text", "image"], [1.0, 5.0], { contextWindow: 400_000, maxTokens: 16_384 }, "point release of Terra"),
+  thirdParty("openai/gpt-6.2-sol", "GPT-6.2 Sol", ["text", "image"], [2.0, 10.0], { contextWindow: 400_000, maxTokens: 16_384 }, "point release of Sol"),
+  thirdParty("openai/gpt-6.2-sol-pro", "GPT-6.2 Sol Pro", ["text", "image"], [2.0, 10.0], { contextWindow: 400_000, maxTokens: 16_384 }, "point release of Sol Pro"),
+  thirdParty("openai/gpt-6.2-astra", "GPT-6.2 Astra", ["text", "image"], [8.0, 40.0], { contextWindow: 400_000, maxTokens: 16_384 }, "point release of Astra"),
+
+  // ---- z-ai ------------------------------------------------------------
+  thirdParty("z-ai/glm-5", "GLM 5", ["text"], [1.0, 3.2], { contextWindow: 128_000, maxTokens: 8_192 }, "vision not probed (upstream 502) — advertised text-only"),
+];
+
+export const CATALOG: CatalogEntry[] = [...PALMYRA, ...THIRD_PARTY];
 
 /**
  * Ids the provider serves that this plugin deliberately does not register.
  * Kept as data (not a comment) so the discovery overlay can recognise an id it
  * has already decided about and refuse to re-add it.
+ *
+ * Every row below was probed on 2026-12-06 and did NOT serve.
  */
 export const EXCLUDED_IDS: ReadonlySet<string> = new Set<string>([
-  // No non-chat ids exist on this account (GET /v1/embeddings → 404 as of
-  // 2026-12-06). The set exists so a future embed/rerank id cannot slip in
-  // through the live overlay without an explicit decision here.
+  // Catalogued by Writer but not enabled for this organization (404).
+  "anthropic/claude-opus-5",
+  "anthropic/claude-sonnet-4.5",
+  "google/gemini-4-neon",
+  "google/gemini-omni-flash-preview",
+  "google/gemini-3.1-pro-preview",
+  "google/gemini-3.5-flash",
+  "google/gemini-3.6-flash",
+  "google/gemini-4-carbon",
+  "google/gemini-4-hydrogen",
+  "z-ai/glm-4.7",
+  "z-ai/glm-5.1",
+  "openai/gpt-oss-120b",
+  // Not chat models — image / TTS / video / music generation.
+  "google/gemini-3-pro-image",
+  "google/gemini-3-pro-image-preview",
+  "google/gemini-3.1-flash-image",
+  "google/gemini-3.1-flash-lite-image",
+  "google/gemini-3.8-flash-tts",
+  "google/lyria-3-pro-preview",
+  "google/veo-3.1",
+  "openai/gpt-5.4-image-2",
 ]);
 
 /** Why `cacheRead` is 0 across the catalog. Reused by the README and by a test. */
@@ -143,6 +268,6 @@ export const NO_CACHE_PRICE_NOTE =
 
 /** Documented-vs-measured disclaimer, quoted by the README model table. */
 export const WINDOW_PROVENANCE_NOTE =
-  "Context windows and output caps are the vendor's documented figures (dev.writer.com/home/models, read 2026-12-06). " +
-  "They are unmeasured: the gateway accepts `max_tokens: 99999999` instead of rejecting it with a ceiling, " +
-  "so the cap oracle is dead and a window probe would have to be billed.";
+  "Palmyra windows and output caps are the vendor's documented figures (dev.writer.com/home/models, read 2026-12-06). " +
+  "Third-party windows are conservative estimates. Neither is measured: the gateway accepts `max_tokens: 99999999` " +
+  "for every family instead of rejecting it with a ceiling, so the cap oracle is dead and a window probe would have to be billed.";

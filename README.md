@@ -19,18 +19,19 @@ sentences a human can act on.
 
 | Capability | State | Evidence |
 |---|---|---|
-| Chat completions (OpenAI-shaped, streaming, usage in every chunk) | ✅ works | real generations on all four ids |
+| Chat completions (OpenAI-shaped, streaming, usage in every chunk) | ✅ works | real generations on Palmyra **and** third-party ids |
 | Function/tool calling | ✅ works | `finish_reason: "tool_calls"` + a real read-file agent loop in pi |
 | Structured output (`response_format: json_schema`) | ✅ works | returned exactly the requested object |
 | Vision (image parts) | ✅ Palmyra X6 + X5, ❌ X4 + `writer-agent-llm` | green-only control image: X6/X5 answered "Green", X4 rejected upstream_4xx, the agent id answered "Orange" (blind) |
 | Thinking (`reasoning_effort`) | ✅ honoured, ❌ cannot be disabled | `minimal` → `reasoning_tokens: 1`, `high` → `21` on the same prompt; `thinking:{…}` is a 422 |
-| Anthropic-style `/v1/messages` | ❌ absent | not part of this gateway |
+| Anthropic-style `/v1/messages` | ❌ absent | `POST /v1/messages` with a **real** model returns the same `404 {"description":"Not found"}` as the known-absent `/v1/responses`, while `/v1/chat` with that model answers 200 — a route miss, not a model lookup. `dev.writer.com/llms-full.txt` documents zero `/v1/messages` paths. |
 | OpenAI Responses `/v1/responses` | ❌ absent | gateway 404 envelope, checked with a real model |
 | Legacy `/v1/completions` (`text_completion`) | ⚠️ exists, not registered | answered 200 for `palmyra-x6`; pi has no legacy-completions adapter and a coding agent does not need one |
 | Embeddings | ❌ absent | `POST /v1/embeddings` → 404 |
 | Knowledge graphs (`/v1/graphs`) | ⚠️ exists on the key, empty account | `GET /v1/graphs` → `{"data":[]}`; out of scope for a chat provider |
 | Files (`/v1/files`) | ⚠️ exists on the key, empty account | `GET /v1/files` → `{"data":[]}`; out of scope |
 | Writer Applications (`/v1/applications`) | ⚠️ exists on the key (one `generation` app) | `GET /v1/applications` returns app definitions; out of scope |
+| **WRITER-managed third-party models** | ✅ works on this key | Claude, GPT-6, Gemini, DeepSeek, Kimi and GLM answered real calls through the same `/v1/chat/completions` — see below |
 
 The three-state rule applies to the last four rows: they are **not chat surfaces
 and are deliberately not registered**, not "unsupported".
@@ -39,12 +40,71 @@ and are deliberately not registered**, not "unsupported".
 
 ## Models
 
+`GET /v1/models` advertises **one** id. The key actually serves **38**. Everything
+below answered a real call on 2026-12-06.
+
+### Palmyra — Writer's own models
+
 | id | Name | Context | Max out | In $/1M | Out $/1M | Thinking | Vision |
 |---|---|---|---|---|---|---|---|
 | `writer-agent-llm` | Palmyra X6 (WRITER Agent) | 1M | 8 192 | 2.00 | 8.00 | `reasoning_effort` | no |
 | `palmyra-x6` | Palmyra X6 | 1M | 8 192 | 2.00 | 8.00 | `reasoning_effort` | yes |
 | `palmyra-x5` | Palmyra X5 | 1M | 8 192 | 0.60 | 6.00 | none | yes |
 | `palmyra-x4` | Palmyra X4 | 128K | 4 096 | 2.50 | 10.00 | none | no |
+
+### WRITER-managed third-party models — same key, same endpoint
+
+Billed by Writer at its published third-party rates. Windows are **estimates**;
+vision is inferred per family from a measured representative (marked `*`), and
+DeepSeek/GLM stay text-only because their vision probe hit an upstream 502.
+
+| id | In $/1M | Out $/1M | Vision | Est. context |
+|---|---|---|---|---|
+| `anthropic/claude-haiku-5.5` | 0.10 | 0.50 | yes | 200K |
+| `anthropic/claude-sonnet-5` | 2.00 | 10.00 | yes | 200K |
+| `anthropic/claude-sonnet-5.5` | 2.00 | 10.00 | yes* | 200K |
+| `anthropic/claude-sonnet-4.6` | 3.00 | 15.00 | yes | 200K |
+| `anthropic/claude-opus-4.5` | 5.00 | 25.00 | yes | 200K |
+| `anthropic/claude-opus-4.7` | 5.00 | 25.00 | yes | 200K |
+| `anthropic/claude-opus-5.5` | 4.00 | 20.00 | yes* | 200K |
+| `anthropic/claude-fable-5.2` | 8.00 | 40.00 | yes | 200K |
+| `openai/gpt-6-luna`, `-luna-pro` | 0.10 | 0.50 | yes | 400K |
+| `openai/gpt-6-sol`, `-sol-pro`, `gpt-6.1-sol`, `gpt-6.2-sol`, `-sol-pro` | 2.00 | 10.00 | yes (`gpt-6-sol`*) | 400K |
+| `openai/gpt-6.1-terra` | 1.00 | 5.00 | yes | 400K |
+| `openai/gpt-6.2-astra` | 8.00 | 40.00 | yes | 400K |
+| `openai/gpt-6-astra` | 10.00 | 50.00 | yes | 400K |
+| `openai/gpt-5.4-nano` | 0.20 | 1.25 | yes | 400K |
+| `openai/gpt-5.5` | 5.50 | 33.00 | yes | 400K |
+| `openai/gpt-5.6-luna` | 0.20 | 1.20 | yes* | 400K |
+| `openai/gpt-5.6-sol` | 4.00 | 20.00 | yes | 400K |
+| `openai/gpt-5.6-terra` | 2.00 | 12.00 | yes | 400K |
+| `google/gemini-3-flash-preview` | 0.50 | 3.00 | yes | 1M |
+| `google/gemini-3.5-flash-lite` | 0.30 | 2.50 | yes | 1M |
+| `google/gemini-3.7-flash` | 0.75 | 3.75 | yes | 1M |
+| `google/gemini-3.8-flash` | 0.75 | 3.75 | yes | 1M |
+| `google/gemini-4-argon` | 2.00 | 10.00 | yes* | 1M |
+| `deepseek/deepseek-v4-flash` | 0.09 | 0.18 | no | 128K |
+| `deepseek/deepseek-v4-pro` | 0.90 | 1.50 | no | 128K |
+| `deepseek/deepseek-v4.1-flash` | 0.30 | 1.20 | no | 128K |
+| `moonshotai/kimi-k2.5` | 0.60 | 3.00 | yes | 256K |
+| `moonshotai/kimi-k2.6` | 0.65 | 3.41 | yes* | 256K |
+| `z-ai/glm-5` | 1.00 | 3.20 | no | 128K |
+
+`*` = vision measured with a green/red colour control on that exact id.
+
+**Not registered** (probed, did not serve): `anthropic/claude-opus-5`,
+`anthropic/claude-sonnet-4.5`, `google/gemini-4-neon`, `google/gemini-3.1-pro-preview`,
+`google/gemini-3.5-flash`, `google/gemini-3.6-flash`, `google/gemini-4-carbon`,
+`google/gemini-4-hydrogen`, `google/gemini-omni-flash-preview`, `z-ai/glm-4.7`,
+`z-ai/glm-5.1`, `openai/gpt-oss-120b` — 404 (not enabled for this organization) or
+a stable 502 (enabled, upstream down at check time). Image/TTS/video rows from
+the pricing page are excluded as non-chat.
+
+**Thinking on third-party models**: `reasoning_effort` is **accepted and
+ignored** — identical answer with `minimal` and `high`, and no `reasoning_tokens`
+delta. They therefore publish no thinking control. Claude still returns a
+`reasoning` field occasionally; pi displays it as a thinking block regardless,
+which is why the catalog says "no knob" rather than "no thinking".
 
 **Provenance.** Prices and windows are the vendor's documented figures
 (dev.writer.com/home/models, read 2026-12-06) — they are **not measured**. The

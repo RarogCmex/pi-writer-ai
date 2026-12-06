@@ -169,6 +169,8 @@ export function unknownModelToModel(id: string, baseUrl: string): WriterModel {
     input: guessInput(id),
     thinking: guessThinking(id),
     usd: { input: 0, output: 0, cacheRead: 0 },
+    vendor: id.includes("/") ? id.split("/")[0] : "writer",
+    provenance: "estimated",
     note: "Discovered live; limits are family heuristics and the price is unknown.",
   };
   const model = entryToModel(entry, baseUrl);

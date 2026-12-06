@@ -9,8 +9,10 @@
  *  - BILLED — accepted generations. Every one is `max_tokens <= 24` (the floor
  *    this gateway enforces on palmyra-x5 is 16) and itemized in the ledger.
  *
- * Expected worst case for a full run: ~10 accepted calls of <= 24 output tokens
- * each on Palmyra X6 ($8/1M out) and X5 ($6/1M out) ≈ well under one cent.
+ * BILLED checks run on a fixed smoke set (four Palmyra ids + one representative
+ * per third-party vendor), not on the whole catalog: 38 rows x 24 tokens on
+ * gpt-6-astra ($50/1M out) is real money for no extra information. Everything
+ * else is covered by the FREE payload capture, which loops the full catalog.
  *
  * Key source: `WRITER_API_KEY`, or `secret.env` next to this package (`KEY1`).
  */
@@ -207,12 +209,25 @@ async function main(): Promise<void> {
     return { stopReason: result.stopReason, errorMessage: result.errorMessage, usage: result.usage, text, reasoning };
   }
 
-  for (const model of buildModels(baseUrl)) {
-    const result = await chat(model.id, { prompt: "Say OK" });
+  const SMOKE_IDS = [
+    "writer-agent-llm",
+    "palmyra-x6",
+    "palmyra-x5",
+    "palmyra-x4",
+    "anthropic/claude-sonnet-5.5",
+    "openai/gpt-6-luna",
+    "deepseek/deepseek-v4-flash",
+    "google/gemini-4-argon",
+    "moonshotai/kimi-k2.6",
+    "z-ai/glm-5",
+  ];
+
+  for (const id of SMOKE_IDS) {
+    const result = await chat(id, { prompt: "Say OK" });
     const billed = result.stopReason !== "error";
     ledger.push({
       check: "chat completes",
-      model: model.id,
+      model: id,
       surface: "POST /chat/completions",
       status: billed ? 200 : 500,
       class: billed ? "billed" : "free",
@@ -223,7 +238,7 @@ async function main(): Promise<void> {
       note: result.errorMessage,
     });
     assertTrue(
-      `chat: ${model.id} answers (cap 24)`,
+      `chat: ${id} answers (cap 24)`,
       billed,
       result.errorMessage ?? `stop=${result.stopReason} out=${result.usage?.output ?? "?"} text=${JSON.stringify(result.text.slice(0, 40))}`,
     );

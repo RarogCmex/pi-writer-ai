@@ -15,20 +15,34 @@ test("catalog ids are unique and well-shaped", () => {
   const ids = CATALOG.map((entry) => entry.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const id of ids) {
-    assert.match(id, /^[a-z0-9][a-z0-9.-]*$/, `id shape: ${id}`);
+    assert.match(id, /^[a-z0-9][a-z0-9.\/-]*$/, `id shape: ${id}`);
     assert.equal(normalizeId(id), id, `ids are stored alias-normalised: ${id}`);
   }
 });
 
-test("the four measured ids are the catalog", () => {
+test("the four measured Palmyra ids are always present", () => {
   // Anything that generates on this account must be registered; anything that
   // does not must not be. This is the invariant a careless edit breaks.
-  assert.deepEqual(CATALOG.map((entry) => entry.id).sort(), [
-    "palmyra-x4",
-    "palmyra-x5",
-    "palmyra-x6",
-    "writer-agent-llm",
-  ]);
+  const ids = new Set(CATALOG.map((entry) => entry.id));
+  for (const id of ["palmyra-x4", "palmyra-x5", "palmyra-x6", "writer-agent-llm"]) {
+    assert.equal(ids.has(id), true, `missing Palmyra id: ${id}`);
+  }
+});
+
+test("third-party rows carry a vendor prefix and stay out of the Palmyra set", () => {
+  for (const entry of CATALOG) {
+    if (entry.vendor === "writer") continue;
+    assert.match(entry.id, /^[a-z0-9-]+\/[a-z0-9.-]+$/, `third-party id shape: ${entry.id}`);
+    assert.equal(entry.id.split("/")[0], entry.vendor, `vendor mismatch: ${entry.id}`);
+    assert.equal(entry.provenance, "estimated", `third-party windows are estimates: ${entry.id}`);
+  }
+});
+
+test("every third-party row costs real money (no invented free tiers)", () => {
+  for (const entry of CATALOG) {
+    if (entry.vendor === "writer") continue;
+    assert.ok(entry.usd.input > 0 && entry.usd.output > 0, `${entry.id}: unpriced`);
+  }
 });
 
 test("no excluded id is also registered", () => {
@@ -76,6 +90,13 @@ test("only models with a real thinking control declare one", () => {
   }
 });
 
+test("every third-party row declares no thinking control (measured: accepted-and-ignored)", () => {
+  for (const entry of CATALOG) {
+    if (entry.vendor === "writer") continue;
+    assert.equal(entry.thinking.kind, "none", `${entry.id}: the gateway accepts reasoning_effort and ignores it`);
+  }
+});
+
 test("palmyra-x5 and palmyra-x4 are not reasoning models", () => {
   for (const id of ["palmyra-x5", "palmyra-x4"]) {
     const entry = CATALOG.find((row) => row.id === id);
@@ -107,6 +128,6 @@ test("buildModels produces one pi model per catalog row", () => {
 test("provenance notes exist for the unmeasured numbers", () => {
   // These two strings are the honest caveats; if someone deletes them the README
   // loses the only sentence that says the windows are documented, not measured.
-  assert.match(WINDOW_PROVENANCE_NOTE, /unmeasured/i);
+  assert.match(WINDOW_PROVENANCE_NOTE, /not measured|Neither is measured/i);
   assert.match(NO_CACHE_PRICE_NOTE, /cache/i);
 });

@@ -166,3 +166,68 @@ The real gateway answers the same body on `/v1/chat` AND on the OpenAI spelling
 `completion_tokens_details.accepted_prediction_tokens` /
 `rejected_prediction_tokens`). `usage.cost` is always `null` — pi prices from the
 catalog.
+---
+
+## 12. Anthropic Messages — absent (route miss, proven)
+
+```
+POST /v1/messages          (real model palmyra-x6)     -> 404 {"description":"Not found"}
+POST /v1/responses         (real model palmyra-x6)     -> 404 {"description":"Not found"}   <- known absent control
+POST /v1/chat              (real model palmyra-x6)     -> 200 completion                      <- control: existing route
+GET  /v1/messages                                       -> 404 {"description":"Not found"}
+POST /v1/messages/count_tokens                          -> 404 {"description":"Not found"}
+POST /messages             -> 403 CSRF validation failed  (website edge, not the API)
+POST /anthropic/v1/messages-> 403 CSRF validation failed
+```
+
+`dev.writer.com/llms-full.txt`: **zero** occurrences of `/v1/messages`. The
+documented generation endpoints are `POST /v1/chat`, `POST /v1/chat/completions`
+and `POST /v1/completion`.
+
+Conclusion: pi's `anthropic-messages` adapter has nothing to talk to here. The
+Claude models are reachable, but only in OpenAI chat-completions shape.
+
+## 13. Third-party availability (404 = not enabled, 502 = enabled but upstream down)
+
+```
+200: anthropic/claude-fable-5.2, claude-haiku-5.5, claude-opus-4.5, claude-opus-4.7,
+     claude-opus-5.5, claude-sonnet-4.6, claude-sonnet-5, claude-sonnet-5.5
+200: deepseek/deepseek-v4-flash, deepseek-v4-pro, deepseek-v4.1-flash
+200: google/gemini-3-flash-preview, gemini-3.5-flash-lite, gemini-3.7-flash,
+     gemini-3.8-flash, gemini-4-argon
+200: moonshotai/kimi-k2.5, kimi-k2.6
+200: openai/gpt-5.4-nano, gpt-5.5, gpt-5.6-luna, gpt-5.6-sol, gpt-5.6-terra,
+     gpt-6-luna, gpt-6-luna-pro, gpt-6-sol, gpt-6-sol-pro, gpt-6-astra,
+     gpt-6.1-sol, gpt-6.1-terra, gpt-6.2-sol, gpt-6.2-sol-pro, gpt-6.2-astra
+200: z-ai/glm-5
+404: anthropic/claude-opus-5, anthropic/claude-sonnet-4.5, google/gemini-4-neon,
+     google/gemini-omni-flash-preview
+502 (retried, stable): google/gemini-3.1-pro-preview, gemini-3.5-flash,
+     gemini-3.6-flash, gemini-4-carbon, gemini-4-hydrogen, z-ai/glm-4.7,
+     z-ai/glm-5.1, openai/gpt-oss-120b
+502 once then 200: google/gemini-3.8-flash
+```
+
+Every 200 echoed its own requested id — no silent rerouting on third-party rows.
+
+## 14. Third-party capability probes
+
+```
+cap oracle (max_tokens 99999999): claude-sonnet-5.5 200, gpt-6-sol 200, deepseek-v4-pro 200
+  -> dead for third-party too; windows remain estimates.
+
+reasoning_effort on claude-sonnet-5.5, identical prompt:
+  minimal -> identical answer, reasoning: null, no reasoning_tokens delta
+  high    -> identical answer, reasoning: null, no reasoning_tokens delta
+  -> accepted and ignored; catalog publishes no thinking control.
+
+vision, green control then red control:
+  anthropic/claude-sonnet-5.5  Green / Red
+  anthropic/claude-opus-5.5    Green
+  openai/gpt-6-sol             Green / Red
+  openai/gpt-5.6-luna          Green
+  google/gemini-4-argon        Green / Red   (prompt_tokens 1132 — image genuinely billed)
+  moonshotai/kimi-k2.6         Green
+  deepseek/deepseek-v4-pro     502 (not probed)
+  z-ai/glm-5                   502 (not probed)
+```

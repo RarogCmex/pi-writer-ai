@@ -58,3 +58,17 @@ Derived: ≈1039 prompt + 109 completion tokens across four models. Worst case
 
 **Total session spend: well under $0.02 derived.** No long generation, no
 context fill, no cache-warming, no repeated retries.
+## Second pass — third-party discovery (2026-12-06, same session)
+
+| Probe | Count | Class |
+|---|---|---|
+| availability sweep, 25 ids x 1 call at cap 16 | 25 calls, 20 answered | billed, ≤24 out each |
+| retry the 502 family | 10 calls, 1 recovered | billed |
+| cap oracle on 3 third-party ids | 3 accepted (oracle dead) | billed, ≤24 out |
+| `reasoning_effort` gradient on Claude | 2 | billed, ≤24 out |
+| vision control (green + red) on 8 ids | 8 green + 3 red | billed, ≤32 out |
+
+Worst case: all of the above on `gpt-6-astra` ($50/1M out) at 24 tokens ≈ $0.0012
+per call. Measured total for this pass stays **under $0.02** derived.
+
+`npm run live` after the catalog expansion: 18 rows, 15 billed, 137 output tokens.

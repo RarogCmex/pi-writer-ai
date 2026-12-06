@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { API_KEY_ENV_VAR, buildWriterProvider, probeWriterKey, resolveBaseUrl } from "../provider.ts";
-import { DEFAULT_BASE_URL, PROVIDER_ID } from "../catalog.ts";
+import { CATALOG, DEFAULT_BASE_URL, PROVIDER_ID } from "../catalog.ts";
 
 test("base URL defaults to the documented host and honours the override", () => {
   assert.equal(resolveBaseUrl(() => undefined), DEFAULT_BASE_URL);
@@ -16,8 +16,12 @@ test("base URL defaults to the documented host and honours the override", () => 
 test("the builder produces a provider whose models are the curated catalog", () => {
   const provider = buildWriterProvider({} as never);
   assert.equal(provider.id, PROVIDER_ID);
-  const ids = provider.getModels().map((model) => model.id).sort();
-  assert.deepEqual(ids, ["palmyra-x4", "palmyra-x5", "palmyra-x6", "writer-agent-llm"]);
+  const ids = provider.getModels().map((model) => model.id);
+  assert.equal(ids.length, CATALOG.length, "one pi model per catalog row");
+  for (const id of ["palmyra-x4", "palmyra-x5", "palmyra-x6", "writer-agent-llm"]) {
+    assert.equal(ids.includes(id), true, `missing Palmyra id: ${id}`);
+  }
+  assert.equal(ids.includes("anthropic/claude-sonnet-5.5"), true, "third-party rows are registered");
 });
 
 test("the registered api map only knows openai-completions (a stray api fails closed)", () => {

@@ -95,7 +95,11 @@ test("the extension registers exactly one provider with the writer id", async ()
     assert.equal(pi.registered.length, 1);
     const provider = pi.registered[0] as { id: string; getModels: () => Array<{ id: string }> };
     assert.equal(provider.id, "writer");
-    assert.equal(provider.getModels().length, 4);
+    assert.equal(provider.getModels().length > 4, true, "Palmyra + third-party rows");
+    assert.equal(
+      provider.getModels().some((model) => model.id === "palmyra-x6"),
+      true,
+    );
   } finally {
     await cleanup();
   }
