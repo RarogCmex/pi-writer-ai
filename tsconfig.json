@@ -1,0 +1,46 @@
+{
+  // Typecheck-only. Pi loads TypeScript sources directly; there is no build step.
+  //
+  // The `paths` block MIRRORS pi's extension-loader alias: pi rewrites the bare
+  // `@earendil-works/pi-ai` specifier to pi-ai's *compat* entrypoint, which is
+  // the only place `openAICompletionsApi` is exported. Without this block `tsc`
+  // would report a missing export on code that runs perfectly inside pi.
+  //
+  // node_modules holds machine-specific symlinks (gitignored). Recreate them:
+  //   mkdir -p node_modules/@earendil-works
+  //   ln -sfn ~/.nvm/versions/node/v26.10.0/lib/node_modules/@earendil-works/pi-coding-agent \
+  //           node_modules/@earendil-works/pi-coding-agent
+  //   ln -sfn ~/.nvm/versions/node/v26.10.0/lib/node_modules/@earendil-works/pi-coding-agent/node_modules/@earendil-works/pi-ai \
+  //           node_modules/@earendil-works/pi-ai
+  // pi-ai is nested inside the agent package, which is why the second link is
+  // not a sibling of the first.
+  "compilerOptions": {
+    "noEmit": true,
+    "strict": true,
+    "allowImportingTsExtensions": true,
+    "moduleResolution": "bundler",
+    "target": "ES2022",
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "types": ["node"],
+    "paths": {
+      "@earendil-works/pi-ai": [
+        "./node_modules/@earendil-works/pi-ai/dist/compat.d.ts"
+      ],
+      "@earendil-works/pi-ai/*": [
+        "./node_modules/@earendil-works/pi-ai/dist/*.d.ts",
+        "./node_modules/@earendil-works/pi-ai/dist/*"
+      ]
+    }
+  },
+  "include": [
+    "index.ts",
+    "provider.ts",
+    "catalog.ts",
+    "models.ts",
+    "discovery.ts",
+    "errors.ts",
+    "test",
+    "live"
+  ]
+}

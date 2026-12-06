@@ -1,0 +1,60 @@
+# Spend ledger — 2026-12-06
+
+`usage.cost` from the gateway is always `null`; these figures are **derived**
+(documented price × reported tokens), not reported by the gateway. Marked as
+derived on purpose: this gateway does not speak a spend figure.
+
+Prices used: X6 $2.00 in / $8.00 out per 1M; X5 $0.60 / $6.00; X4 $2.50 / $10.00.
+
+## Session probes (research, Phases 0–2)
+
+| # | Call | Model | Class | Tokens |
+|---|---|---|---|---|
+| 1 | models listing ×2 keys, no-auth control ×1 | — | free (GET) | 0 |
+| 2 | surface matrix: `/chat`, `/chat/completions`, `/responses`, `/completions` with an impossible id | — | free (rejected) | 0 |
+| 3 | cap oracle `max_tokens: 99999999` × 5 ids × 2 surfaces | x6 / x5 / x4 / agent | **billed** — expected rejection, was accepted | ~10 calls, 4–42 out each |
+| 4 | empty body / auth ordering × 4 | — | free (400/401) | 0 |
+| 5 | thinking levels `minimal|low|medium|high|xhigh|max|none` × 1 | x6 | billed | 7 calls, capped 16, several truncated |
+| 6 | `reasoning_effort` gradient, cap 200 × 2 | x6 | billed | reasoning_tokens 1 vs 21, out 24 vs 80 |
+| 7 | field rejection probes (`thinking`, `prompt_cache_retention`, `store`, `prompt_cache_key`, `developer`) | x6 | free (422/200-no-effect) | 2 accepted × ~4 out |
+| 8 | tool call | x6 | billed | in 231, out 13 |
+| 9 | `json_schema` | x6 | billed | in 85, out 9 |
+| 10 | vision controls, green + red images × 4 ids | x5 / x6 / agent / x4 | billed on 3, free on x4 (400) | prompt 1101 (x5), 108 (x6) |
+
+Rough derived total for the probe phase: **< $0.01**. The only calls that
+exceeded their expected class are the seven `max_tokens: 99999999` acceptances —
+recorded above as the documented cap-oracle failure, not hidden.
+
+## `npm run live` — final run
+
+12 ledger rows, 9 billed, 109 output tokens.
+
+| check | surface | status | in | out | reasoning |
+|---|---|---|---|---|---|
+| list models | GET /models | 200 | — | — | — (free) |
+| garbage key | POST /chat/completions | 401 | — | — | — (free) |
+| unknown model | POST /chat/completions | 404 | — | — | — (free) |
+| chat completes | `writer-agent-llm` | 200 | 80 | 4 | 1 |
+| chat completes | `palmyra-x6` | 200 | 80 | 4 | 1 |
+| chat completes | `palmyra-x5` | 200 | 118 | 3 | 0 |
+| chat completes | `palmyra-x4` | 200 | 33 | 1 | 0 |
+| thinking minimal | `palmyra-x6` | 200 | 82 | 18 | 1 |
+| thinking high | `palmyra-x6` | 200 | 82 | 24 | 3 |
+| thinking minimal | `writer-agent-llm` | 200 | 82 | 18 | 1 |
+| thinking high | `writer-agent-llm` | 200 | 82 | 24 | 3 |
+| tool call | `writer-agent-llm` | 200 | 232 | 13 | — |
+
+Derived: ≈1039 prompt + 109 completion tokens across four models. Worst case
+(all X6 at $2/$8) is under **$0.003**.
+
+## Real-pi pass (Phase 5)
+
+| check | class | result |
+|---|---|---|
+| `pi --list-models` | free | 4 writer models, correct windows/flags |
+| `pi -p` on `writer/palmyra-x6` | billed (1 call, short) | "OK" |
+| dead key, `pi -p` | free (401) | rewritten sentence reached stdout |
+| agent loop: read `note.txt`, answer with the code | billed (~2 calls) | `7391-plum` |
+
+**Total session spend: well under $0.02 derived.** No long generation, no
+context fill, no cache-warming, no repeated retries.
