@@ -49,9 +49,12 @@ export interface UsdPrice {
  *    there is no way to switch reasoning off (`thinking: {…}` is a 422). `off`
  *    is therefore `null` (hidden from the picker) and the cheapest reachable
  *    level is `minimal`.
- *  - `none` — the model never declares a control. It may still return a
- *    `reasoning` field (Claude does, sporadically); pi displays that regardless,
- *    which is why `none` means "we do not claim a knob", not "no thinking".
+ *  - `none` — the model never declares a control. It may still reason: Claude
+ *    through this gateway emits a `reasoning` field and spends most of
+ *    `max_tokens` on it regardless of `reasoning_effort` (measured on
+ *    claude-opus-5.5: 44 of 47 completion tokens were reasoning at both `minimal`
+ *    and `high`). pi displays that reasoning regardless, which is why `none`
+ *    means "we do not claim a knob", not "no thinking".
  */
 export type ThinkingControl = { kind: "none" } | { kind: "effort"; levels: ThinkingLevelMap };
 
@@ -184,10 +187,10 @@ const THIRD_PARTY: CatalogEntry[] = [
   thirdParty("anthropic/claude-haiku-5.5", "Claude Haiku 5.5", ["text", "image"], [0.1, 0.5], { contextWindow: 200_000, maxTokens: 32_000 }, "Cheapest capable model on this key: $0.10/$0.50 per 1M."),
   thirdParty("anthropic/claude-opus-4.5", "Claude Opus 4.5", ["text", "image"], [5.0, 25.0], { contextWindow: 200_000, maxTokens: 32_000 }, "vision inferred from the Claude family"),
   thirdParty("anthropic/claude-opus-4.7", "Claude Opus 4.7", ["text", "image"], [5.0, 25.0], { contextWindow: 200_000, maxTokens: 32_000 }, "vision inferred from the Claude family"),
-  thirdParty("anthropic/claude-opus-5.5", "Claude Opus 5.5", ["text", "image"], [4.0, 20.0], { contextWindow: 200_000, maxTokens: 32_000 }, "vision measured (Green/Red control)"),
+  thirdParty("anthropic/claude-opus-5.5", "Claude Opus 5.5", ["text", "image"], [4.0, 20.0], { contextWindow: 200_000, maxTokens: 32_000 }, "vision measured (Green/Red control). Reasons regardless of `reasoning_effort` (measured on opus-5.5: 44/47 tokens were reasoning at minimal and high alike)"),
   thirdParty("anthropic/claude-sonnet-4.6", "Claude Sonnet 4.6", ["text", "image"], [3.0, 15.0], { contextWindow: 200_000, maxTokens: 32_000 }, "vision inferred from the Claude family"),
   thirdParty("anthropic/claude-sonnet-5", "Claude Sonnet 5", ["text", "image"], [2.0, 10.0], { contextWindow: 200_000, maxTokens: 32_000 }, "vision inferred from the Claude family"),
-  thirdParty("anthropic/claude-sonnet-5.5", "Claude Sonnet 5.5", ["text", "image"], [2.0, 10.0], { contextWindow: 200_000, maxTokens: 32_000 }, "vision measured (Green/Red control); `reasoning_effort` accepted and ignored"),
+  thirdParty("anthropic/claude-sonnet-5.5", "Claude Sonnet 5.5", ["text", "image"], [2.0, 10.0], { contextWindow: 200_000, maxTokens: 32_000 }, "vision measured (Green/Red control). Reasons REGARDLESS of `reasoning_effort`: 44 of 47 completion tokens were `reasoning` at both `minimal` and `high` — no knob, and a small max_tokens is spent before the answer starts"),
 
   // ---- DeepSeek --------------------------------------------------------
   thirdParty("deepseek/deepseek-v4-flash", "DeepSeek V4 Flash", ["text"], [0.09, 0.18], { contextWindow: 128_000, maxTokens: 8_192 }, "vision not probed (upstream 502) — advertised text-only"),
@@ -213,7 +216,7 @@ const THIRD_PARTY: CatalogEntry[] = [
   thirdParty("openai/gpt-5.6-terra", "GPT-5.6 Terra", ["text", "image"], [2.0, 12.0], { contextWindow: 400_000, maxTokens: 16_384 }, "vision inferred from the GPT family"),
   thirdParty("openai/gpt-6-luna", "GPT-6 Luna", ["text", "image"], [0.1, 0.5], { contextWindow: 400_000, maxTokens: 16_384 }, "cheapest GPT on this key"),
   thirdParty("openai/gpt-6-luna-pro", "GPT-6 Luna Pro", ["text", "image"], [0.1, 0.5], { contextWindow: 400_000, maxTokens: 16_384 }, "pro tier at the luna price"),
-  thirdParty("openai/gpt-6-sol", "GPT-6 Sol", ["text", "image"], [2.0, 10.0], { contextWindow: 400_000, maxTokens: 16_384 }, "vision measured (Green/Red control)"),
+  thirdParty("openai/gpt-6-sol", "GPT-6 Sol", ["text", "image"], [2.0, 10.0], { contextWindow: 400_000, maxTokens: 16_384 }, "vision measured (Green/Red control). Reasons regardless of `reasoning_effort` (measured on opus-5.5: 44/47 tokens were reasoning at minimal and high alike)"),
   thirdParty("openai/gpt-6-sol-pro", "GPT-6 Sol Pro", ["text", "image"], [2.0, 10.0], { contextWindow: 400_000, maxTokens: 16_384 }, "pro tier"),
   thirdParty("openai/gpt-6-astra", "GPT-6 Astra", ["text", "image"], [10.0, 50.0], { contextWindow: 400_000, maxTokens: 16_384 }, "most expensive row in the catalog"),
   thirdParty("openai/gpt-6.1-sol", "GPT-6.1 Sol", ["text", "image"], [2.0, 10.0], { contextWindow: 400_000, maxTokens: 16_384 }, "point release of Sol"),
