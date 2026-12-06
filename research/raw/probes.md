@@ -232,24 +232,44 @@ vision, green control then red control:
   z-ai/glm-5                   502 (not probed)
 ```
 
-## 15. Prompt caching — not observable, not documented
+## 15. Prompt caching — REAL on Palmyra (intermittent), absent on third-party, unpriced
 
-Docs (`llms-full.txt`, 34811 lines) contain **zero** mentions of prompt caching;
-the only `cache` hits are browser asset caching and the five-minute DEK cache in
-the KMS flow.
+The prose docs never discuss caching, but `prompt_token_details.cached_tokens` is
+a **required** field in the OpenAPI schema on the chat-completion page — the
+contract promises a counter even though the pricing page names no cache rate.
 
-Control probe: an identical 8 440-character (~3 465-token) prefix, three
-consecutive calls, 3 s apart:
+Identical prefix (~2 200 tokens, "The quick brown fox…" × 150), four calls each,
+2 s apart:
 
 ```
-run1: prompt=3465 cached=0 cache_write=0 cost=None
-run2: prompt=3465 cached=0 cache_write=0 cost=None
-run3: prompt=3465 cached=0 cache_write=0 cost=None
+palmyra-x5 #1   prompt=2223 cached=2048 write=0
+palmyra-x5 #2   prompt=2223 cached=2048 write=0
+palmyra-x5 #3   prompt=2223 cached=0
+palmyra-x5 #4   prompt=2223 cached=2048 write=0
+palmyra-x6 #1   prompt=2185 cached=0
+palmyra-x6 #2   prompt=2185 cached=2048
+palmyra-x6 #3   prompt=2185 cached=0
+palmyra-x6 #4   prompt=2185 cached=2048
+writer-agent-llm #1 prompt=2185 cached=0
+writer-agent-llm #2 prompt=2185 cached=2048
+writer-agent-llm #3 prompt=2185 cached=2048
+writer-agent-llm #4 prompt=2185 cached=0
+anthropic/claude-haiku-5.5 #1..#4 (3465-token prefix) cached=0 every time
 ```
 
-Three full-price requests. Either the gateway does not cache, or it does not
-expose the counter. Either way pi must not declare `promptCache` — declaring it
-makes pi send extra billed cache-warming requests for a cache that never hits.
+Reading: a 2 048-token block is being reused on Writer's own models, but the hit
+is a coin flip (2/4) — consistent with per-node or per-replica caches in front of
+a router. Third-party models show no hits at all on a longer prefix.
+
+Earlier negative (recorded, then corrected): the first probe used
+`anthropic/claude-haiku-5.5` only and concluded "no caching". That conclusion was
+wrong about the family and right about the model — a one-model negative is not a
+provider negative. Same lesson as the vision controls.
+
+Consequence for the plugin: `promptCache` stays UNdeclared. TTL is undocumented,
+the hit rate is a coin flip, and a cache-warming request is billed whether or not
+the next call hits. `cacheRead` stays 0 in the catalog because no discounted rate
+is published — a hit may well cost the same as a miss.
 
 ## 16. Built-in tool surface — what the gateway actually accepts
 

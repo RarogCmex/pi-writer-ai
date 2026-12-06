@@ -82,3 +82,14 @@ per call. Measured total for this pass stays **under $0.02** derived.
 | `graph` tool with empty ids (400) | free (rejected) | — |
 | `llm` tool delegation (200) | billed | prompt 264, out 5 |
 | prompt-cache control: 3 × 3 465-token prefix | billed | 10 395 input tokens ≈ $0.001 on haiku-5.5 |
+
+## Cache re-probe (after the docs dig)
+
+| Probe | Calls | Class |
+|---|---|---|
+| `palmyra-x6` / `palmyra-x5` / `writer-agent-llm`, ~2.2K-token prefix | 12 | billed |
+| `palmyra-x5` / `palmyra-x6` with a 2.1K system prompt | 4 | billed |
+| `anthropic/claude-haiku-5.5`, 3.5K prefix | 4 + 3 earlier | billed |
+
+≈ 45 000 input tokens in total. On X6 ($2/1M) that is ≈ $0.09; on X5 and haiku it
+is a fraction of that. Still under **$0.15** for the whole session.

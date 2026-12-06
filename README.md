@@ -36,7 +36,7 @@ sentences a human can act on.
 | Built-in `web_search` tool | ❌ not supported | `400 {"description":"Tool type 'web_search' is not supported"}` |
 | `/v1/tools/web-search` (standalone) | ❌ broken on this key | route exists (`GET` → 405, a bogus tool name → 404 "No route matched"), but `POST` → `500 Unhandled exception` after 61 s |
 | `/v1/tools/pdf-parser` | ❌ deprecated | removed 2025-12-22 per the changelog |
-| Prompt caching | ❌ not observable, not documented | identical 3 465-token prefix × 3 → `cached_tokens: 0`, `cache_write_tokens: 0`, full price each time. `llms-full.txt` never mentions prompt caching. |
+| Prompt caching | ⚠️ exists on Palmyra, flickers; absent on third-party; **no published price** | `prompt_token_details.cached_tokens` is a REQUIRED field in the OpenAPI schema. Measured: an identical 2 185–2 223-token prefix repeated four times gave `cached_tokens: 2048` on 2 of 4 calls for `palmyra-x6`, `writer-agent-llm` and `palmyra-x5` — a 2 048-token block, intermittent. The same test on `anthropic/claude-haiku-5.5` (3 465-token prefix, 4 calls, later 3 more) returned 0 every time. No cached-input or cache-write price appears on the pricing page, so a hit may cost the same as a miss. |
 | **WRITER-managed third-party models** | ✅ works on this key | Claude, GPT-6, Gemini, DeepSeek, Kimi and GLM answered real calls through the same `/v1/chat/completions` — see below |
 
 The three-state rule applies to the last four rows: they are **not chat surfaces
