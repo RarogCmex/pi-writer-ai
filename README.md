@@ -15,6 +15,19 @@ sentences a human can act on.
 
 ---
 
+## Secrets
+
+`secret.env` is gitignored from the first commit and has never been tracked — the
+history was scanned blob by blob (every reachable object plus dangling ones) for
+the real values, for 12-character slices of them, and for generic credential
+shapes; zero hits. There is no remote configured, so nothing can leave the
+machine unnoticed.
+
+`test/no-secrets.test.ts` keeps it that way: it reads the keys out of the
+gitignored `secret.env` when present, then fails if any **tracked** file contains
+a key value or a 12-character slice of one. Verified to bite — a canary file with
+the first 12 characters of KEY1 turned `npm test` red on the spot.
+
 ## What this account can do (measured 2026-12-06)
 
 | Capability | State | Evidence |
