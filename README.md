@@ -18,7 +18,12 @@ sentences a human can act on.
 ## Install
 
 ```bash
-# from this directory
+pi install https://github.com/RarogCmex/pi-writer-ai   # cloned to ~/.pi/agent/git/
+```
+
+From a local checkout:
+
+```bash
 pi -e ./index.ts            # try it without installing
 pi install /path/to/pi-writer-ai
 ```
