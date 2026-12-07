@@ -18,14 +18,14 @@ sentences a human can act on.
 ## Install
 
 ```bash
-pi install https://github.com/RarogCmex/pi-writer-ai   # cloned to ~/.pi/agent/git/
+pi install git:github.com/RarogCmex/pi-writer-ai@main   # cloned to ~/.pi/agent/git/
 ```
 
 From a local checkout:
 
 ```bash
 pi -e ./index.ts            # try it without installing
-pi install /path/to/pi-writer-ai
+pi install git:github.com/RarogCmex/pi-writer-ai@main
 ```
 
 Then authenticate:
@@ -289,8 +289,7 @@ one cent (see `research/raw/ledger.md`).
 `secret.env` is gitignored from the first commit and has never been tracked — the
 history was scanned blob by blob (every reachable object plus dangling ones) for
 the real values, for 12-character slices of them, and for generic credential
-shapes; zero hits. There is no remote configured, so nothing can leave the
-machine unnoticed.
+shapes; zero hits. The forward gate below keeps it that way on every push.
 
 `test/no-secrets.test.ts` keeps it that way: it reads the keys out of the
 gitignored `secret.env` when present, then fails if any **tracked** file contains
