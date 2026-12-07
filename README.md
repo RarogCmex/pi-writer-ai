@@ -15,18 +15,25 @@ sentences a human can act on.
 
 ---
 
-## Secrets
+## Install
 
-`secret.env` is gitignored from the first commit and has never been tracked — the
-history was scanned blob by blob (every reachable object plus dangling ones) for
-the real values, for 12-character slices of them, and for generic credential
-shapes; zero hits. There is no remote configured, so nothing can leave the
-machine unnoticed.
+```bash
+# from this directory
+pi -e ./index.ts            # try it without installing
+pi install /path/to/pi-writer-ai
+```
 
-`test/no-secrets.test.ts` keeps it that way: it reads the keys out of the
-gitignored `secret.env` when present, then fails if any **tracked** file contains
-a key value or a 12-character slice of one. Verified to bite — a canary file with
-the first 12 characters of KEY1 turned `npm test` red on the spot.
+Then authenticate:
+
+```bash
+/login writer               # validates the key with GET /v1/models (free)
+# or
+export WRITER_API_KEY=...
+```
+
+`WRITER_BASE_URL` overrides the endpoint (proxy / regional host).
+
+---
 
 ## What this account can do (measured 2026-12-06)
 
@@ -142,26 +149,6 @@ display names do not hide this — the ids in `/model` are the ids you ask for.
   other three accept 4.
 - `writer-agent-llm` shares Palmyra X6's price and window but does **not** see
   images. It is the only id `GET /v1/models` advertises.
-
----
-
-## Install
-
-```bash
-# from this directory
-pi -e ./index.ts            # try it without installing
-pi install /path/to/pi-writer-ai
-```
-
-Then authenticate:
-
-```bash
-/login writer               # validates the key with GET /v1/models (free)
-# or
-export WRITER_API_KEY=...
-```
-
-`WRITER_BASE_URL` overrides the endpoint (proxy / regional host).
 
 ---
 
@@ -291,6 +278,19 @@ one cent (see `research/raw/ledger.md`).
 - **Rate limits** — the headers advertise `x-ratelimit-limit: 2000` per
   organization, but a 429 was never produced (deliberately).
 - **`xhigh` / `max` effort** — accepted, no measurable budget difference.
+
+## Secrets
+
+`secret.env` is gitignored from the first commit and has never been tracked — the
+history was scanned blob by blob (every reachable object plus dangling ones) for
+the real values, for 12-character slices of them, and for generic credential
+shapes; zero hits. There is no remote configured, so nothing can leave the
+machine unnoticed.
+
+`test/no-secrets.test.ts` keeps it that way: it reads the keys out of the
+gitignored `secret.env` when present, then fails if any **tracked** file contains
+a key value or a 12-character slice of one. Verified to bite — a canary file with
+the first 12 characters of KEY1 turned `npm test` red on the spot.
 
 ## Layout
 

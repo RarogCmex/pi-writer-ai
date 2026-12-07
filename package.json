@@ -4,6 +4,14 @@
   "description": "Writer (writer.com, Palmyra X6/X5/X4) provider for pi — an OpenAI-compatible chat-completions surface on api.writer.com that the vendor documents under a different shape, a curated four-model catalog with measured thinking semantics and vision, explicit compat flags for the three fields the gateway rejects, error bodies the OpenAI SDK would otherwise drop, a /login flow, a live /v1/models overlay that never prunes the curated baseline, and a live probe ledger that keeps spend honest.",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RarogCmex/pi-writer-ai.git"
+  },
+  "homepage": "https://github.com/RarogCmex/pi-writer-ai#readme",
+  "bugs": {
+    "url": "https://github.com/RarogCmex/pi-writer-ai/issues"
+  },
   "private": true,
   "engines": {
     "node": ">=22.6"
@@ -15,7 +23,8 @@
     "writer",
     "writer.com",
     "palmyra",
-    "palmyra-x6"
+    "palmyra-x6",
+    "pi-writer"
   ],
   "scripts": {
     "test": "node --test --import ./test/no-network.ts 'test/*.test.ts'",
