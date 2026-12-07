@@ -3,11 +3,14 @@ import assert from "node:assert/strict";
 
 import { isContextOverflow, isRetryableAssistantError } from "@earendil-works/pi-ai";
 
+import { readFileSync } from "node:fs";
+
 import {
   applyWriterRewrite,
   clarifyWriterError,
   normalizeOverflowError,
   parseWriterError,
+  summarizeHtmlError,
 } from "../errors.ts";
 
 /**
@@ -102,6 +105,43 @@ test("a validation failure is labelled a request-shape bug, not a key problem", 
   }
   const minTokens = clarifyWriterError(RECORDED.minTokens400);
   assert.equal(minTokens, null, "a plain 400 is left to pi's own compositor");
+});
+
+/**
+ * The one non-JSON dialect this gateway has. The fixture is the real body from a
+ * session on 2026-12-07 (`anthropic/claude-opus-5.5`): a transient 502 whose
+ * payload was 51 978 bytes of HTML. A recorded body, not a typed one.
+ */
+const HTML_502 = `502 ${readFileSync(new URL("./fixtures/writer-502.html", import.meta.url), "utf8")}`;
+
+test("an HTML error page becomes one sentence", () => {
+  const rewritten = summarizeHtmlError(HTML_502);
+  assert.ok(rewritten);
+  assert.ok(rewritten.length < 900, `still too long: ${rewritten.length} chars`);
+  assert.match(rewritten, /^writer: HTML error page/);
+  assert.match(rewritten, /502/);
+  assert.match(rewritten, /WRITER's servers couldn't complete this request/);
+  assert.match(rewritten, /Server error \| WRITER/);
+  assert.doesNotMatch(rewritten, /@font-face|base64|Poppins/);
+  assert.doesNotMatch(rewritten, /<[a-z/!]/i, "no markup may survive into the sentence");
+});
+
+test("the HTML rewrite keeps a 502 retryable", () => {
+  const rewritten = summarizeHtmlError(HTML_502)!;
+  assert.equal(isRetryableAssistantError(assistant(rewritten)), true, "a 502 must stay transient");
+  assert.equal(isContextOverflow(assistant(rewritten)), false, "and must not trigger compaction");
+});
+
+test("the HTML rewrite is idempotent and leaves JSON bodies alone", () => {
+  const once = summarizeHtmlError(HTML_502)!;
+  assert.equal(summarizeHtmlError(once), null);
+  for (const body of Object.values(RECORDED)) {
+    assert.equal(summarizeHtmlError(body), null, "a JSON envelope is not an HTML page");
+  }
+});
+
+test("a non-HTML 5xx passes through untouched", () => {
+  assert.equal(summarizeHtmlError("503 upstream unavailable"), null);
 });
 
 test("the rewrite is idempotent", () => {

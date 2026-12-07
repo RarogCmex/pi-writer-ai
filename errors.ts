@@ -47,8 +47,93 @@ const OVERFLOW_RE =
   /context[_ ]length[_ ]exceeded|maximum context length|context window|too many tokens|input is too long|prompt is too long|exceed(?:s|ed)? (?:the )?(?:max(?:imum)? )?(?:context|prompt|input)[_ ]?(?:length|tokens|size)|tokens exceed/i;
 
 const AUTH_RE = /\b401\b|invalid api key|no api key|unauthori[sz]ed|fail\.auth/i;
+
+/**
+ * The gateway has a second failure dialect: an HTML error PAGE instead of a JSON
+ * envelope. Recorded from a real session (2026-12-07, `anthropic/claude-opus-5.5`):
+ * a transient 502 whose body was 51 978 bytes of `<!DOCTYPE html>…<style>…base64
+ * fonts…<title>Server error | WRITER</title>`. pi-ai puts the whole body into
+ * `errorMessage`, so the user got a wall of CSS and the transcript carried ~13K
+ * tokens of it. Everything below is about turning that back into a sentence.
+ */
+const HTML_ERROR_RE = /<!doctype html|<html[\s>]|<head[\s>]/i;
+const HTML_TITLE_RE = /<title[^>]*>([^<]{1,200})<\/title>/i;
+const HTML_META_TAG_RE = /<meta[^>]*name=["']description["'][^>]*>/i;
+const HTML_META_DQ_RE = /content="([^"]{1,300})"/i;
+const HTML_META_SQ_RE = /content='([^']{1,300})'/i;
+
+/**
+ * `<meta name="description" content="…">` where the value itself contains an
+ * apostrophe (`WRITER's servers…`) — so the naive `["'][^"']*["']` form truncates
+ * at the first apostrophe and reports "WRITER". Split the tag from the value and
+ * match each quoting style separately.
+ */
+function metaDescription(html: string): string | undefined {
+  const tag = HTML_META_TAG_RE.exec(html)?.[0];
+  if (!tag) return undefined;
+  const value = HTML_META_DQ_RE.exec(tag)?.[1] ?? HTML_META_SQ_RE.exec(tag)?.[1];
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
+}
+const HTML_EXCERPT_BYTES = 240;
 const MODEL_NOT_FOUND_RE = /not available for this organization|fail\.not_found|model_not_found/i;
 const VALIDATION_RE = /\b422\b|fail\.input\.validation|extra inputs are not permitted/i;
+
+/**
+ * Collapse an HTML error page into one readable line. Returns `null` for anything
+ * that is not HTML, so the JSON path and the pass-through path are untouched.
+ *
+ * The original is NOT preserved in full here — it is 50 KB of markup and keeping
+ * it defeats the purpose. A short excerpt plus the vendor's own `<title>` and
+ * `<meta name="description">` is what a human needs; the status stays in the
+ * text so pi's retry classifier keeps treating a 502 as transient.
+ */
+/**
+ * Remove `<style>`/`<script>` WITH their contents. The observed 502 page is ~90%
+ * one base64 `@font-face` block, and a plain tag stripper leaves the CSS behind.
+ * The second pass handles a body that was truncated mid-`<style>` (which is what
+ * a saved fixture looks like): everything from the opening tag on is dropped.
+ */
+function stripEmbeddedBlocks(html: string): string {
+  return html
+    .replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<(style|script)\b[^>]*>[\s\S]*$/i, " ");
+}
+
+export function summarizeHtmlError(message: string): string | null {
+  if (!message || !HTML_ERROR_RE.test(message)) return null;
+  if (message.startsWith("writer: HTML error page")) return null;
+
+  const status = /^\s*(\d{3})\b/.exec(message)?.[1];
+  const title = HTML_TITLE_RE.exec(message)?.[1]?.trim();
+  const description = metaDescription(message);
+  // Strip tags BEFORE truncating: slicing first can cut a tag in half, and an
+  // unterminated `<meta name="description" content="WRITER's servers coul` then
+  // survives the `<[^>]*>` removal because it has no closing `>`.
+  const excerpt = stripEmbeddedBlocks(message)
+    .replace(/^\s*\d{3}\s+/, "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, HTML_EXCERPT_BYTES)
+    .trim();
+
+  const head = [
+    status ? `${status}` : "error",
+    "Writer returned an HTML error page instead of an API response",
+  ].join(" — ");
+  const said = [description, title ? `page title: ${title}` : undefined]
+    .filter(Boolean)
+    .join("; ");
+
+  return (
+    `writer: HTML error page (${head}). ` +
+    (said ? `The page says: ${said}. ` : "") +
+    "This is the gateway, not your key and not the model id — pi retries 5xx automatically; " +
+    "if it persists, switch model for a few minutes. " +
+    `First bytes: ${excerpt}`
+  );
+}
 
 export interface WriterErrorDetails {
   status?: number;
@@ -167,7 +252,8 @@ export interface RewritePlan {
  * also looks auth-ish still triggers compaction; readability second.
  */
 export const DEFAULT_PLAN: RewritePlan = {
-  steps: [normalizeOverflowError, clarifyWriterError],
+  // HTML first: an error page can contain words any later matcher would misread.
+  steps: [summarizeHtmlError, normalizeOverflowError, clarifyWriterError],
 };
 
 export function applyWriterRewrite(message: string, plan: RewritePlan = DEFAULT_PLAN): string | null {

@@ -287,3 +287,39 @@ POST /v1/tools/pdf-parser/{file_id}     -> deprecated, removed 2025-12-22 per do
 So: no web search on this key. The prebuilt tool name is rejected outright, and
 the standalone endpoint exists but fails server-side after a minute. Knowledge
 Graph tools are real but need a populated graph (the account has none).
+
+## 17. The second failure dialect: an HTML error PAGE (2026-12-07)
+
+A real pi session (`01a24fa5-…`, model `writer/anthropic/claude-opus-5.5`) failed
+twice with a body that is not JSON at all:
+
+```
+502 <!DOCTYPE html>
+<html lang="en"><head>
+<meta name="description" content="WRITER's servers couldn't complete this request.">
+<title>Server error | WRITER</title>
+<style>@font-face{font-family:"Poppins";…base64 woff2…}</style>
+…
+```
+
+51 978 bytes. pi-ai puts the entire body into `errorMessage`, so the bubble was a
+wall of markup and the transcript carried ~13K tokens of it. The session shows a
+retry ("Retry the previous request.") that hit the same 502, then stopped.
+
+The event was TRANSIENT: three identical raw calls to
+`anthropic/claude-opus-5.5` right after the session returned 200 each time.
+
+Handling (errors.ts, `summarizeHtmlError`):
+- `<style>`/`<script>` are removed WITH their contents (the page is ~90% a
+  base64 font block); a truncated body without a closing tag is cut from the
+  opening tag to the end;
+- tags are stripped BEFORE the excerpt is truncated, otherwise a half-cut
+  `<meta …` survives the tag regex;
+- `<title>` and `<meta name="description">` are lifted out — the description
+  contains an apostrophe (`WRITER's servers…`), so both quoting styles are
+  matched separately;
+- the status stays in the sentence, so pi's retry classifier keeps treating it
+  as transient (asserted: `isRetryableAssistantError` is true before AND after).
+
+Verified end-to-end through real pi against a local fake gateway replaying the
+recorded 502 page: the bubble is one 340-character sentence, exit code 0.
