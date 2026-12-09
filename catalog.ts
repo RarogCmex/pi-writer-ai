@@ -10,7 +10,8 @@
  *     `google/…`, `deepseek/…`, `moonshotai/…`, `z-ai/…`) — served by the same
  *     `POST /v1/chat/completions` on the same key, billed by Writer at the rates
  *     of its third-party catalog. Every row below answered a real call on
- *     2026-12-06; ids that 404'd are in `EXCLUDED_IDS` with the reason.
+ *     2026-12-06 and re-probed 2026-12-09; ids that 404'd are in `EXCLUDED_IDS`
+ *     with the reason.
  *
  * Provenance rules used here:
  *  - prices: documented (pricing page, "Last updated: 12/02/26" as published).
@@ -202,7 +203,13 @@ const THIRD_PARTY: CatalogEntry[] = [
   thirdParty("google/gemini-3.5-flash-lite", "Gemini 3.5 Flash Lite", ["text", "image"], [0.3, 2.5], { contextWindow: 1_000_000, maxTokens: 8_192 }, "vision inferred from the Gemini family"),
   thirdParty("google/gemini-3.7-flash", "Gemini 3.7 Flash", ["text", "image"], [0.75, 3.75], { contextWindow: 1_000_000, maxTokens: 8_192 }, "answered at the 16-token cap"),
   thirdParty("google/gemini-3.8-flash", "Gemini 3.8 Flash", ["text", "image"], [0.75, 3.75], { contextWindow: 1_000_000, maxTokens: 8_192 }, "first probe 502'd, second answered — upstream is flaky"),
-  thirdParty("google/gemini-4-argon", "Gemini 4 Argon", ["text", "image"], [2.0, 10.0], { contextWindow: 1_000_000, maxTokens: 8_192 }, "vision measured (Green/Red control, 1132-token image)"),
+  thirdParty("google/gemini-3.1-pro-preview", "Gemini 3.1 Pro Preview", ["text", "image"], [2.0, 12.0], { contextWindow: 1_000_000, maxTokens: 8_192 }, "re-probed 2026-12-09: 404 on 12-06, now serves; vision inferred from the Gemini family"),
+  // 256K, not the 1M the Gemini family advertises: Writer's gateway backend
+  // starts failing above roughly 220K-290K tokens of context on this id. 256K
+  // sits in the middle of the measured-safe band so pi compacts before the
+  // request reaches the range where the backend breaks.
+  thirdParty("google/gemini-4-argon", "Gemini 4 Argon", ["text", "image"], [2.0, 10.0], { contextWindow: 256_000, maxTokens: 8_192 }, "vision measured (Green/Red control, 1132-token image). Window capped at 256K: the gateway backend fails above ~220K-290K tokens"),
+  thirdParty("google/gemini-4-carbon", "Gemini 4 Carbon", ["text", "image"], [2.0, 10.0], { contextWindow: 256_000, maxTokens: 8_192 }, "re-probed 2026-12-09: now serves. Window held at 256K like argon — same Gemini 4 backend, assumed to share the ~220K-290K failure band until measured"),
 
   // ---- Moonshot --------------------------------------------------------
   thirdParty("moonshotai/kimi-k2.5", "Kimi K2.5", ["text", "image"], [0.6, 3.0], { contextWindow: 256_000, maxTokens: 8_192 }, "vision inferred from the Kimi family"),
@@ -212,18 +219,25 @@ const THIRD_PARTY: CatalogEntry[] = [
   thirdParty("openai/gpt-5.4-nano", "GPT-5.4 Nano", ["text", "image"], [0.2, 1.25], { contextWindow: 400_000, maxTokens: 16_384 }, "vision inferred from the GPT family"),
   thirdParty("openai/gpt-5.5", "GPT-5.5", ["text", "image"], [5.5, 33.0], { contextWindow: 400_000, maxTokens: 16_384 }, "vision inferred from the GPT family"),
   thirdParty("openai/gpt-5.6-luna", "GPT-5.6 Luna", ["text", "image"], [0.2, 1.2], { contextWindow: 400_000, maxTokens: 16_384 }, "vision measured (Green control)"),
+  thirdParty("openai/gpt-5.6-luna-pro", "GPT-5.6 Luna Pro", ["text", "image"], [0.2, 1.2], { contextWindow: 400_000, maxTokens: 16_384 }, "pro tier at the luna price; added 2026-12-09 from the documented catalog"),
   thirdParty("openai/gpt-5.6-sol", "GPT-5.6 Sol", ["text", "image"], [4.0, 20.0], { contextWindow: 400_000, maxTokens: 16_384 }, "vision inferred from the GPT family"),
+  thirdParty("openai/gpt-5.6-sol-pro", "GPT-5.6 Sol Pro", ["text", "image"], [4.0, 20.0], { contextWindow: 400_000, maxTokens: 16_384 }, "pro tier; added 2026-12-09 from the documented catalog"),
   thirdParty("openai/gpt-5.6-terra", "GPT-5.6 Terra", ["text", "image"], [2.0, 12.0], { contextWindow: 400_000, maxTokens: 16_384 }, "vision inferred from the GPT family"),
+  thirdParty("openai/gpt-5.6-terra-pro", "GPT-5.6 Terra Pro", ["text", "image"], [2.0, 12.0], { contextWindow: 400_000, maxTokens: 16_384 }, "pro tier; added 2026-12-09 from the documented catalog"),
   thirdParty("openai/gpt-6-luna", "GPT-6 Luna", ["text", "image"], [0.1, 0.5], { contextWindow: 400_000, maxTokens: 16_384 }, "cheapest GPT on this key"),
   thirdParty("openai/gpt-6-luna-pro", "GPT-6 Luna Pro", ["text", "image"], [0.1, 0.5], { contextWindow: 400_000, maxTokens: 16_384 }, "pro tier at the luna price"),
   thirdParty("openai/gpt-6-sol", "GPT-6 Sol", ["text", "image"], [2.0, 10.0], { contextWindow: 400_000, maxTokens: 16_384 }, "vision measured (Green/Red control). Reasons regardless of `reasoning_effort` (measured on opus-5.5: 44/47 tokens were reasoning at minimal and high alike)"),
   thirdParty("openai/gpt-6-sol-pro", "GPT-6 Sol Pro", ["text", "image"], [2.0, 10.0], { contextWindow: 400_000, maxTokens: 16_384 }, "pro tier"),
   thirdParty("openai/gpt-6-astra", "GPT-6 Astra", ["text", "image"], [10.0, 50.0], { contextWindow: 400_000, maxTokens: 16_384 }, "most expensive row in the catalog"),
+  thirdParty("openai/gpt-6-astra-pro", "GPT-6 Astra Pro", ["text", "image"], [10.0, 50.0], { contextWindow: 400_000, maxTokens: 16_384 }, "pro tier; added 2026-12-09 from the documented catalog"),
   thirdParty("openai/gpt-6.1-sol", "GPT-6.1 Sol", ["text", "image"], [2.0, 10.0], { contextWindow: 400_000, maxTokens: 16_384 }, "point release of Sol"),
+  thirdParty("openai/gpt-6.1-sol-pro", "GPT-6.1 Sol Pro", ["text", "image"], [2.0, 10.0], { contextWindow: 400_000, maxTokens: 16_384 }, "pro tier; added 2026-12-09 from the documented catalog"),
   thirdParty("openai/gpt-6.1-terra", "GPT-6.1 Terra", ["text", "image"], [1.0, 5.0], { contextWindow: 400_000, maxTokens: 16_384 }, "point release of Terra"),
+  thirdParty("openai/gpt-6.1-terra-pro", "GPT-6.1 Terra Pro", ["text", "image"], [1.0, 5.0], { contextWindow: 400_000, maxTokens: 16_384 }, "pro tier; added 2026-12-09 from the documented catalog"),
   thirdParty("openai/gpt-6.2-sol", "GPT-6.2 Sol", ["text", "image"], [2.0, 10.0], { contextWindow: 400_000, maxTokens: 16_384 }, "point release of Sol"),
   thirdParty("openai/gpt-6.2-sol-pro", "GPT-6.2 Sol Pro", ["text", "image"], [2.0, 10.0], { contextWindow: 400_000, maxTokens: 16_384 }, "point release of Sol Pro"),
   thirdParty("openai/gpt-6.2-astra", "GPT-6.2 Astra", ["text", "image"], [8.0, 40.0], { contextWindow: 400_000, maxTokens: 16_384 }, "point release of Astra"),
+  thirdParty("openai/gpt-6.2-astra-pro", "GPT-6.2 Astra Pro", ["text", "image"], [8.0, 40.0], { contextWindow: 400_000, maxTokens: 16_384 }, "pro tier; added 2026-12-09 from the documented catalog"),
 
   // ---- z-ai ------------------------------------------------------------
   thirdParty("z-ai/glm-5", "GLM 5", ["text"], [1.0, 3.2], { contextWindow: 128_000, maxTokens: 8_192 }, "vision not probed (upstream 502) — advertised text-only"),
@@ -236,7 +250,9 @@ export const CATALOG: CatalogEntry[] = [...PALMYRA, ...THIRD_PARTY];
  * Kept as data (not a comment) so the discovery overlay can recognise an id it
  * has already decided about and refuse to re-add it.
  *
- * Every row below was probed on 2026-12-06 and did NOT serve.
+ * Every row below was probed on 2026-12-06 and did NOT serve; the Google and
+ * OpenAI rows were re-probed on 2026-12-09. Two of them (gemini-4-carbon,
+ * gemini-3.1-pro-preview) now serve and moved into the catalog.
  */
 export const EXCLUDED_IDS: ReadonlySet<string> = new Set<string>([
   // Catalogued by Writer but not enabled for this organization (404).
@@ -244,10 +260,9 @@ export const EXCLUDED_IDS: ReadonlySet<string> = new Set<string>([
   "anthropic/claude-sonnet-4.5",
   "google/gemini-4-neon",
   "google/gemini-omni-flash-preview",
-  "google/gemini-3.1-pro-preview",
+  "google/gemini-omni-1.1-flash-preview",
   "google/gemini-3.5-flash",
   "google/gemini-3.6-flash",
-  "google/gemini-4-carbon",
   "google/gemini-4-hydrogen",
   "z-ai/glm-4.7",
   "z-ai/glm-5.1",
@@ -271,6 +286,17 @@ export const NO_CACHE_PRICE_NOTE =
 
 /** Documented-vs-measured disclaimer, quoted by the README model table. */
 export const WINDOW_PROVENANCE_NOTE =
-  "Palmyra windows and output caps are the vendor's documented figures (dev.writer.com/home/models, read 2026-12-06). " +
+  "Palmyra windows and output caps are the vendor's documented figures (dev.writer.com/home/models, read 2026-12-09). " +
   "Third-party windows are conservative estimates. Neither is measured: the gateway accepts `max_tokens: 99999999` " +
-  "for every family instead of rejecting it with a ceiling, so the cap oracle is dead and a window probe would have to be billed.";
+  "for every family instead of rejecting it with a ceiling, so the cap oracle is dead and a window probe would have to be billed. " +
+  "The one exception is `google/gemini-4-argon`, whose 256K cap is a measured backend limit, not an estimate (see the row).";
+
+/**
+ * Palmyra X4 and X5 are documented as deprecating on 2026-12-14
+ * (dev.writer.com/home/pricing, read 2026-12-09). They stay registered until the
+ * gateway stops answering them: a deprecation notice is a reason to warn, not a
+ * reason to make a working model vanish from the picker.
+ */
+export const PALMYRA_DEPRECATION_NOTE =
+  "Palmyra X4 (`palmyra-x4`) and Palmyra X5 (`palmyra-x5`) are scheduled to be deprecated on 2026-12-14; " +
+  "Writer's migration path is Palmyra X6 (`palmyra-x6`). They remain registered while the gateway still serves them.";

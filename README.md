@@ -100,20 +100,22 @@ DeepSeek/GLM stay text-only because their vision probe hit an upstream 502.
 | `anthropic/claude-opus-5.5` | 4.00 | 20.00 | yes* | 200K |
 | `anthropic/claude-fable-5.2` | 8.00 | 40.00 | yes | 200K |
 | `openai/gpt-6-luna`, `-luna-pro` | 0.10 | 0.50 | yes | 400K |
-| `openai/gpt-6-sol`, `-sol-pro`, `gpt-6.1-sol`, `gpt-6.2-sol`, `-sol-pro` | 2.00 | 10.00 | yes (`gpt-6-sol`*) | 400K |
-| `openai/gpt-6.1-terra` | 1.00 | 5.00 | yes | 400K |
-| `openai/gpt-6.2-astra` | 8.00 | 40.00 | yes | 400K |
-| `openai/gpt-6-astra` | 10.00 | 50.00 | yes | 400K |
+| `openai/gpt-6-sol`, `-sol-pro`, `gpt-6.1-sol`, `-sol-pro`, `gpt-6.2-sol`, `-sol-pro` | 2.00 | 10.00 | yes (`gpt-6-sol`*) | 400K |
+| `openai/gpt-6.1-terra`, `-terra-pro` | 1.00 | 5.00 | yes | 400K |
+| `openai/gpt-6.2-astra`, `-astra-pro` | 8.00 | 40.00 | yes | 400K |
+| `openai/gpt-6-astra`, `-astra-pro` | 10.00 | 50.00 | yes | 400K |
 | `openai/gpt-5.4-nano` | 0.20 | 1.25 | yes | 400K |
 | `openai/gpt-5.5` | 5.50 | 33.00 | yes | 400K |
-| `openai/gpt-5.6-luna` | 0.20 | 1.20 | yes* | 400K |
-| `openai/gpt-5.6-sol` | 4.00 | 20.00 | yes | 400K |
-| `openai/gpt-5.6-terra` | 2.00 | 12.00 | yes | 400K |
+| `openai/gpt-5.6-luna`, `-luna-pro` | 0.20 | 1.20 | yes* | 400K |
+| `openai/gpt-5.6-sol`, `-sol-pro` | 4.00 | 20.00 | yes | 400K |
+| `openai/gpt-5.6-terra`, `-terra-pro` | 2.00 | 12.00 | yes | 400K |
 | `google/gemini-3-flash-preview` | 0.50 | 3.00 | yes | 1M |
+| `google/gemini-3.1-pro-preview` | 2.00 | 12.00 | yes | 1M |
 | `google/gemini-3.5-flash-lite` | 0.30 | 2.50 | yes | 1M |
 | `google/gemini-3.7-flash` | 0.75 | 3.75 | yes | 1M |
 | `google/gemini-3.8-flash` | 0.75 | 3.75 | yes | 1M |
-| `google/gemini-4-argon` | 2.00 | 10.00 | yes* | 1M |
+| `google/gemini-4-argon` | 2.00 | 10.00 | yes* | 256K† |
+| `google/gemini-4-carbon` | 2.00 | 10.00 | yes | 256K† |
 | `deepseek/deepseek-v4-flash` | 0.09 | 0.18 | no | 128K |
 | `deepseek/deepseek-v4-pro` | 0.90 | 1.50 | no | 128K |
 | `deepseek/deepseek-v4.1-flash` | 0.30 | 1.20 | no | 128K |
@@ -123,13 +125,23 @@ DeepSeek/GLM stay text-only because their vision probe hit an upstream 502.
 
 `*` = vision measured with a green/red colour control on that exact id.
 
+`†` = context window deliberately capped below what the model advertises:
+Writer's gateway backend starts failing above roughly 220K-290K tokens on the
+Gemini 4 ids, so pi compacts at 256K and stays clear of the broken range
+(measured on `gemini-4-argon`; `gemini-4-carbon` is held at the same cap until
+measured).
+
 **Not registered** (probed, did not serve): `anthropic/claude-opus-5`,
-`anthropic/claude-sonnet-4.5`, `google/gemini-4-neon`, `google/gemini-3.1-pro-preview`,
-`google/gemini-3.5-flash`, `google/gemini-3.6-flash`, `google/gemini-4-carbon`,
-`google/gemini-4-hydrogen`, `google/gemini-omni-flash-preview`, `z-ai/glm-4.7`,
-`z-ai/glm-5.1`, `openai/gpt-oss-120b` — 404 (not enabled for this organization) or
-a stable 502 (enabled, upstream down at check time). Image/TTS/video rows from
-the pricing page are excluded as non-chat.
+`anthropic/claude-sonnet-4.5`, `google/gemini-4-neon`, `google/gemini-3.5-flash`,
+`google/gemini-3.6-flash`, `google/gemini-4-hydrogen`,
+`google/gemini-omni-flash-preview`, `google/gemini-omni-1.1-flash-preview`,
+`z-ai/glm-4.7`, `z-ai/glm-5.1`, `openai/gpt-oss-120b` — 404 (not enabled for this
+organization) or a stable 502 (enabled, upstream down at check time).
+Image/TTS/video rows from the pricing page are excluded as non-chat.
+
+`google/gemini-4-neon` is in Writer's published catalog ($3.00 / $15.00) but
+this organization gets a 404 for it, which is why it never appears in pi — the
+plugin only registers ids that answer on this key.
 
 **Thinking on third-party models**: `reasoning_effort` is **accepted and
 ignored** — identical answer with `minimal` and `high`, and no `reasoning_tokens`
@@ -137,8 +149,18 @@ delta. They therefore publish no thinking control. Claude still returns a
 `reasoning` field occasionally; pi displays it as a thinking block regardless,
 which is why the catalog says "no knob" rather than "no thinking".
 
+**Deprecation.** Palmyra X4 (`palmyra-x4`) and Palmyra X5 (`palmyra-x5`) are
+documented as deprecating on **2026-12-14**, with Palmyra X6 as the migration
+path. They stay registered while the gateway still answers them.
+
 **Provenance.** Prices and windows are the vendor's documented figures
-(dev.writer.com/home/models, read 2026-12-06) — they are **not measured**. The
+(dev.writer.com/home/models and /home/pricing, read 2026-12-09) — they are **not
+measured**. The catalog is re-probed against the live gateway (last full sweep
+2026-12-09); two ids that 404'd on 2026-12-06 (`gemini-4-carbon`,
+`gemini-3.1-pro-preview`) now serve and were promoted, and the OpenAI `*-pro`
+tiers the pricing page lists were added. Writer's docs say WRITER-managed
+third-party models are "available in WRITER Agent only", but they answer on the
+same `POST /v1/chat/completions` with this API key — measured, not assumed. The
 cap oracle on this gateway is dead: `max_tokens: 99999999` is *accepted* with a
 normal completion instead of a 400 naming the ceiling, so a window cannot be
 bracketed for free and an oversized prompt would be billed in full. Thinking

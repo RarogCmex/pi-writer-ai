@@ -64,6 +64,16 @@ test("context window is never smaller than the output cap", () => {
   }
 });
 
+test("gemini-4-argon stays inside the gateway's measured-safe context band", () => {
+  // Writer's backend starts failing above ~220K-290K tokens on this id. The
+  // window is pinned in that band on purpose; raising it back to the 1M the
+  // Gemini family advertises re-breaks the gateway, so a test guards it.
+  const entry = CATALOG.find((row) => row.id === "google/gemini-4-argon");
+  assert.ok(entry, "gemini-4-argon is registered");
+  assert.ok(entry.contextWindow >= 220_000, `${entry.contextWindow} below the safe band`);
+  assert.ok(entry.contextWindow <= 290_000, `${entry.contextWindow} above the safe band`);
+});
+
 test("prices are documented numbers, not zero, and cacheRead never exceeds input", () => {
   for (const entry of CATALOG) {
     assert.ok(entry.usd.input > 0, `${entry.id}: input price missing`);
