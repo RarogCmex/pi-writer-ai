@@ -80,6 +80,14 @@ const MODEL_NOT_FOUND_RE = /not available for this organization|fail\.not_found|
 const VALIDATION_RE = /\b422\b|fail\.input\.validation|extra inputs are not permitted/i;
 
 /**
+ * The gateway's WAF has its own page (`Request blocked | WRITER`, 403). Recorded
+ * from a real session on 2026-12-12: 71 blocks on `google/gemini-4-carbon` over
+ * seven minutes after a 92-id probe sweep. It is NOT a 5xx and NOT model-bound,
+ * so the generic "pi retries 5xx / switch model" advice would be a lie.
+ */
+const WAF_RE = /\b403\b|firewall|request blocked/i;
+
+/**
  * Collapse an HTML error page into one readable line. Returns `null` for anything
  * that is not HTML, so the JSON path and the pass-through path are untouched.
  *
@@ -126,11 +134,24 @@ export function summarizeHtmlError(message: string): string | null {
     .filter(Boolean)
     .join("; ");
 
+  const waf = Boolean(
+    (status && WAF_RE.test(status)) ||
+      (description && WAF_RE.test(description)) ||
+      (title && WAF_RE.test(title)) ||
+      WAF_RE.test(excerpt),
+  );
+
+  const advice = waf
+    ? "This is a web-application-firewall block, not your key and not the model id — it is usually " +
+      "transient: wait a minute before retrying and do not hammer the gateway. Switching models does " +
+      "not help, because the block is on the request, not the model. "
+    : "This is the gateway, not your key and not the model id — pi retries 5xx automatically; " +
+      "if it persists, switch model for a few minutes. ";
+
   return (
     `writer: HTML error page (${head}). ` +
     (said ? `The page says: ${said}. ` : "") +
-    "This is the gateway, not your key and not the model id — pi retries 5xx automatically; " +
-    "if it persists, switch model for a few minutes. " +
+    advice +
     `First bytes: ${excerpt}`
   );
 }

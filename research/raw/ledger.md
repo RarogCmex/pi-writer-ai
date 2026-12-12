@@ -120,3 +120,28 @@ So the gateway was reachable and our key was not blocked: the failure is
 specific to those upstream routes. Recorded as transient, catalog unchanged.
 `openai/gpt-6.3-astra` (released upstream 2026-12-11) returned **404** for every
 spelling and is tracked in `EXCLUDED_IDS`, not the catalog.
+
+### The 92-id sweep tripped the WAF (2026-12-12, 10:08–10:15 UTC)
+
+The 10:05 sweep was followed, two minutes later, by **71 × 403 `Request blocked |
+WRITER`** on `google/gemini-4-carbon` in a live pi session
+(`--Users-rarogcmex-projects-evolution-pars--`, session
+`2026-12-10T03-10-00-285Z_01a25ded…`). Every block was the same Cloudflare WAF
+page; the session's own retries kept re-entering it for seven minutes. At 10:19
+the same id answered 200 again, so the block was transient.
+
+What it is NOT: not size-based and not IP-level. During the same window a
+plain `fetch` from the same IP answered 200 for `palmyra-x6` and
+`google/gemini-4-carbon`, and 120 KB / 400 KB plain-text requests also answered
+200. It tracks the session's own requests — content- or fingerprint-matched,
+not a hard block on the key or the address. A clean session clears it.
+
+Cause: a 92-request burst is a pattern the firewall rate-limits. Fix: sweep
+gently. `npm run probe` (`scripts/probe-catalog.mjs`) spaces calls 750 ms apart,
+keeps `max_tokens: 16`, retries a 5xx once after 5 s, and **aborts on a WAF
+403** instead of pushing through it. The plugin's HTML rewrite now also describes
+a 403 as a firewall block ("wait a minute; switching models does not help")
+instead of the 5xx advice.
+
+Cost of the incident: the sweep itself is the same < $0.10 derived as above;
+the blocked session calls returned no usage, so they are not billed.

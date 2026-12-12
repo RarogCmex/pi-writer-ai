@@ -114,6 +114,14 @@ test("a validation failure is labelled a request-shape bug, not a key problem", 
  */
 const HTML_502 = `502 ${readFileSync(new URL("./fixtures/writer-502.html", import.meta.url), "utf8")}`;
 
+/**
+ * The WAF page, recorded from a session on 2026-12-12: 71 blocks on
+ * `google/gemini-4-carbon` over seven minutes after a 92-id probe sweep. The
+ * fixture is rebuilt from the recorded excerpt — the plugin truncates before
+ * storing, so the raw 50 KB page is not in the transcript.
+ */
+const HTML_403 = `403 ${readFileSync(new URL("./fixtures/writer-403.html", import.meta.url), "utf8")}`;
+
 test("an HTML error page becomes one sentence", () => {
   const rewritten = summarizeHtmlError(HTML_502);
   assert.ok(rewritten);
@@ -130,6 +138,25 @@ test("the HTML rewrite keeps a 502 retryable", () => {
   const rewritten = summarizeHtmlError(HTML_502)!;
   assert.equal(isRetryableAssistantError(assistant(rewritten)), true, "a 502 must stay transient");
   assert.equal(isContextOverflow(assistant(rewritten)), false, "and must not trigger compaction");
+});
+
+test("a WAF 403 is described as a firewall block, not as a 5xx to retry", () => {
+  const rewritten = summarizeHtmlError(HTML_403);
+  assert.ok(rewritten);
+  assert.ok(rewritten.length < 900, `still too long: ${rewritten.length} chars`);
+  assert.match(rewritten, /^writer: HTML error page/);
+  assert.match(rewritten, /403/);
+  assert.match(rewritten, /web application firewall/i);
+  assert.match(rewritten, /Request blocked \| WRITER/);
+  assert.match(rewritten, /wait a minute before retrying/);
+  assert.match(rewritten, /Switching models does not help/);
+  // The generic 5xx advice is exactly wrong for a 403: it is not retried and
+  // the model is irrelevant.
+  assert.doesNotMatch(rewritten, /pi retries 5xx/);
+  assert.doesNotMatch(rewritten, /switch model for a few minutes/);
+  assert.doesNotMatch(rewritten, /<[a-z/!]/i, "no markup may survive");
+  assert.equal(isRetryableAssistantError(assistant(rewritten)), isRetryableAssistantError(assistant(HTML_403)));
+  assert.equal(isContextOverflow(assistant(rewritten)), false);
 });
 
 test("the HTML rewrite is idempotent and leaves JSON bodies alone", () => {

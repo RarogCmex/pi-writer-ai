@@ -22,7 +22,8 @@
  * `gemini-3.7/3.8-flash` while `palmyra-x6`, `gpt-6.2-sol` and `GET /models`
  * stayed 200: per-upstream flakiness, not an IP-level WAF block. Keep sweeps
  * sequential, keep `max_tokens` tiny, retry an HTML 502 later, and record the
- * sweep in `research/raw/ledger.md`.
+ * sweep in `research/raw/ledger.md`. `npm run probe` is the throttled sweeper
+ * (750 ms apart, aborts on a WAF 403) — use it instead of an ad-hoc burst.
  *
  * Key source: `WRITER_API_KEY`, or `secret.env` next to this package (`KEY1`).
  */
