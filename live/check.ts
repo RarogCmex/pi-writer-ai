@@ -10,9 +10,19 @@
  *    this gateway enforces on palmyra-x5 is 16) and itemized in the ledger.
  *
  * BILLED checks run on a fixed smoke set (four Palmyra ids + one representative
- * per third-party vendor), not on the whole catalog: 38 rows x 24 tokens on
+ * per third-party vendor), not on the whole catalog: 47 rows x 24 tokens on
  * gpt-6-astra ($50/1M out) is real money for no extra information. Everything
  * else is covered by the FREE payload capture, which loops the full catalog.
+ *
+ * ## Rate discipline
+ *
+ * A full-catalog sweep is a maintenance action, not a runtime path — do it
+ * gently and never read a single 502 as "this model is gone". On 2026-12-12 a
+ * 92-id sweep coincided with Cloudflare 502s on `claude-fable-5.2` and
+ * `gemini-3.7/3.8-flash` while `palmyra-x6`, `gpt-6.2-sol` and `GET /models`
+ * stayed 200: per-upstream flakiness, not an IP-level WAF block. Keep sweeps
+ * sequential, keep `max_tokens` tiny, retry an HTML 502 later, and record the
+ * sweep in `research/raw/ledger.md`.
  *
  * Key source: `WRITER_API_KEY`, or `secret.env` next to this package (`KEY1`).
  */

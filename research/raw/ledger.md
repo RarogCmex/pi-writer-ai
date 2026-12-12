@@ -93,3 +93,30 @@ per call. Measured total for this pass stays **under $0.02** derived.
 
 ≈ 45 000 input tokens in total. On X6 ($2/1M) that is ≈ $0.09; on X5 and haiku it
 is a fraction of that. Still under **$0.15** for the whole session.
+
+## Catalog re-probe sweeps (2026-12-09 and 2026-12-12)
+
+| Sweep | Calls | Class | Notes |
+|---|---|---|---|
+| 2026-12-09, 80 ids × 1 call at cap 16 | 80 | billed | 43 answered 200; 6 newly servable; 2 excluded ids revived |
+| 2026-12-12, 92 ids × 1 call at cap 16 | 92 | billed | catalog stable at 47; no new chat models; 404s for gpt-6.3-astra and friends |
+| 2026-12-12, WAF follow-up: 3 controls + 2×3 suspects, 2 s gaps | 9 | mixed | see below |
+
+Worst case for either sweep is 92 × 16 output tokens on `gpt-6-astra`
+($50/1M out) ≈ **$0.07**; the real mix (mostly $0.5–$10/1M out models) is far
+below that. Both sweeps stay **under $0.10 derived**.
+
+### The 502s are per-upstream, not a WAF block (2026-12-12)
+
+A 92-id sequential sweep returned Cloudflare HTML 502s (`Server error | WRITER`,
+`server: cloudflare`, `cf-ray: …-FRA`) for `anthropic/claude-fable-5.2`,
+`google/gemini-3.7-flash` and `google/gemini-3.8-flash`. A follow-up showed:
+
+- controls `palmyra-x6`, `openai/gpt-6.2-sol` and `GET /models` → **200**;
+- the three suspects retried 3× with 2 s gaps → **502 every time**;
+- `gemini-3.7-flash` had answered 200 minutes earlier, then 502 again.
+
+So the gateway was reachable and our key was not blocked: the failure is
+specific to those upstream routes. Recorded as transient, catalog unchanged.
+`openai/gpt-6.3-astra` (released upstream 2026-12-11) returned **404** for every
+spelling and is tracked in `EXCLUDED_IDS`, not the catalog.

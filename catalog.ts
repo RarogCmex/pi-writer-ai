@@ -251,8 +251,8 @@ export const CATALOG: CatalogEntry[] = [...PALMYRA, ...THIRD_PARTY];
  * has already decided about and refuse to re-add it.
  *
  * Every row below was probed on 2026-12-06 and did NOT serve; the Google and
- * OpenAI rows were re-probed on 2026-12-09. Two of them (gemini-4-carbon,
- * gemini-3.1-pro-preview) now serve and moved into the catalog.
+ * OpenAI rows were re-probed on 2026-12-09 and again on 2026-12-12. Two of them
+ * (gemini-4-carbon, gemini-3.1-pro-preview) now serve and moved into the catalog.
  */
 export const EXCLUDED_IDS: ReadonlySet<string> = new Set<string>([
   // Catalogued by Writer but not enabled for this organization (404).
@@ -267,6 +267,12 @@ export const EXCLUDED_IDS: ReadonlySet<string> = new Set<string>([
   "z-ai/glm-4.7",
   "z-ai/glm-5.1",
   "openai/gpt-oss-120b",
+  // Released upstream but NOT on this gateway yet (404 fail.not_found,
+  // re-probed 2026-12-12). Tracked so a card is not added before the gateway
+  // answers: OpenAI shipped gpt-6.3-astra on 2026-12-11 ($8/$40, 1.05M context),
+  // but Writer has not enabled it for this organization and its pricing page
+  // still ends at GPT-6.2. No card until a probe returns 200.
+  "openai/gpt-6.3-astra",
   // Not chat models — image / TTS / video / music generation.
   "google/gemini-3-pro-image",
   "google/gemini-3-pro-image-preview",

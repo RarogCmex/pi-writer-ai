@@ -143,6 +143,11 @@ Image/TTS/video rows from the pricing page are excluded as non-chat.
 this organization gets a 404 for it, which is why it never appears in pi — the
 plugin only registers ids that answer on this key.
 
+`openai/gpt-6.3-astra` is a special case: OpenAI released it on 2026-12-11
+($8 / $40, 1.05M context), but Writer has not enabled it for this organization
+yet — every spelling returns 404 and the pricing page still ends at GPT-6.2.
+It is tracked in `EXCLUDED_IDS` so no card is added until a probe returns 200.
+
 **Thinking on third-party models**: `reasoning_effort` is **accepted and
 ignored** — identical answer with `minimal` and `high`, and no `reasoning_tokens`
 delta. They therefore publish no thinking control. Claude still returns a
